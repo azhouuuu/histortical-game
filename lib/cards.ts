@@ -1,0 +1,583 @@
+import type { Effects } from './game-data'
+
+/* ─────────────────────────────────────────────
+   卡牌系统
+   需求文档 3.1.3：类型 / 稀有度 / 消耗 / 效果 / 标签 / 年代 / 人物 / 考纲
+   本作用三类可打出的卡（策略 · 资源 · 关系）+ 记忆卡（不可打出，只作收录）
+   ───────────────────────────────────────────── */
+
+export type CardRarity = 'common' | 'rare' | 'epic'
+export type CardType = '策略' | '资源' | '关系'
+export type CardDomain = '政治' | '军事' | '经济' | '文化' | '外交'
+export type Grade = '上策' | '中策' | '下策'
+
+export type PlayCard = {
+  id: string
+  name: string
+  type: CardType
+  domain: CardDomain
+  rarity: CardRarity
+  /** 心力消耗 */
+  cost: number
+  /** 推进局势 */
+  momentum: number
+  effects?: Effects
+  /** 效果说明 */
+  text: string
+  /** 史识解析 —— 与教材知识点对齐 */
+  lore: string
+  era: string
+  /** 专属人物；缺省为通用牌 */
+  characterId?: string
+  /** 初始就在牌组里 */
+  starter?: boolean
+  /** 额外抽牌 */
+  draw?: number
+}
+
+export const rarityLabel: Record<CardRarity, string> = {
+  common: '常',
+  rare: '珍',
+  epic: '绝',
+}
+
+export const rarityTone: Record<CardRarity, string> = {
+  common: 'border-ink/25',
+  rare: 'border-gold',
+  epic: 'border-rust',
+}
+
+/* ── 通用牌：始终在牌组中 ── */
+
+const generalCards: PlayCard[] = [
+  {
+    id: 'chaju',
+    name: '察举贤良',
+    type: '策略',
+    domain: '政治',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { weiwang: 3 },
+    text: '令郡国举孝廉、茂才入朝，威望 +3，局势 +2。',
+    lore: '汉代选官以察举为主，孝廉重德行、茂才重才学。武帝后又有太学与考试，选官逐渐制度化。',
+    era: '两汉',
+    starter: true,
+  },
+  {
+    id: 'qingyao',
+    name: '轻徭薄赋',
+    type: '策略',
+    domain: '经济',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { minxin: 4 },
+    text: '减田租、省力役，民心 +4，局势 +2。',
+    lore: '汉初田租「十五税一」，文帝时减为「三十税一」，并一度全免田租，是「文景之治」的基础。',
+    era: '两汉',
+    starter: true,
+  },
+  {
+    id: 'zhengjun',
+    name: '整军经武',
+    type: '策略',
+    domain: '军事',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { junli: 3 },
+    text: '校阅部曲、修缮甲兵，军力 +3，局势 +2。',
+    lore: '「整军经武」出自《左传》，指整顿军队、经营武备，是先秦以来治军的常法。',
+    era: '通代',
+    starter: true,
+  },
+  {
+    id: 'kaicang',
+    name: '开仓赈济',
+    type: '资源',
+    domain: '经济',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { minxin: 3, guoku: -2 },
+    text: '发常平仓粟赈饥，民心 +3、国库 −2。',
+    lore: '常平仓始于西汉耿寿昌，谷贱时买入、谷贵时卖出，用以平抑粮价、备荒赈灾。',
+    era: '两汉',
+    starter: true,
+  },
+  {
+    id: 'tingyi',
+    name: '廷议公论',
+    type: '策略',
+    domain: '政治',
+    rarity: 'common',
+    cost: 0,
+    momentum: 1,
+    draw: 1,
+    text: '召集群臣廷议，抽 1 张牌，局势 +1。',
+    lore: '廷议是秦汉以降的朝议制度，重大政令多经公卿集议，既是决策程序，也是责任分担。',
+    era: '通代',
+    starter: true,
+  },
+  {
+    id: 'mizou',
+    name: '密奏入对',
+    type: '关系',
+    domain: '政治',
+    rarity: 'common',
+    cost: 0,
+    momentum: 1,
+    effects: { weiwang: 1 },
+    text: '以密折直达御前，威望 +1，局势 +1。',
+    lore: '密奏制度在唐代渐成，武则天设铜匦受密奏；清代密折制度则使皇帝直接掌握地方实情。',
+    era: '唐',
+    starter: true,
+  },
+  {
+    id: 'tuntian',
+    name: '募民屯田',
+    type: '资源',
+    domain: '经济',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 4,
+    effects: { guoku: 4, junli: 2 },
+    text: '边地屯田、且耕且守，国库 +4、军力 +2。',
+    lore: '曹魏大兴屯田，以「兵屯」「民屯」解决军粮转运之难，是乱世恢复生产的关键手段。',
+    era: '三国',
+    starter: true,
+  },
+  {
+    id: 'yongjian',
+    name: '遣间用谍',
+    type: '关系',
+    domain: '外交',
+    rarity: 'rare',
+    cost: 1,
+    momentum: 3,
+    effects: { guoku: -2 },
+    text: '厚币结敌之近臣，国库 −2，局势 +3。',
+    lore: '《孙子兵法·用间》分「因间、内间、反间、死间、生间」五类，强调先知敌情者胜。',
+    era: '先秦',
+    starter: true,
+  },
+]
+
+/* ── 专属牌：随人物与事件推进逐步收录 ── */
+
+const characterCards: PlayCard[] = [
+  /* 李世民 */
+  {
+    id: 'tiance',
+    name: '天策开府',
+    type: '策略',
+    domain: '军事',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 4,
+    effects: { junli: 3 },
+    text: '开天策府，自置官属，军力 +3，局势 +4。',
+    lore: '天策上将府设于武德四年，李世民可自行辟署僚属，形成独立于朝廷的军政班底。',
+    era: '唐',
+    characterId: 'taizong',
+  },
+  {
+    id: 'najian',
+    name: '纳谏如流',
+    type: '策略',
+    domain: '政治',
+    rarity: 'epic',
+    cost: 1,
+    momentum: 3,
+    effects: { minxin: 3, weiwang: 2 },
+    text: '屈己从谏，民心 +3、威望 +2，局势 +3。',
+    lore: '「以铜为镜，可以正衣冠；以古为镜，可以知兴替；以人为镜，可以明得失。」——唐太宗悼魏征语。',
+    era: '唐',
+    characterId: 'taizong',
+  },
+  {
+    id: 'weishui',
+    name: '渭水却敌',
+    type: '关系',
+    domain: '外交',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 3,
+    effects: { weiwang: 4, guoku: -3 },
+    text: '轻骑临渭水，与颉利隔水而语，威望 +4、国库 −3。',
+    lore: '武德九年，突厥兵临渭水便桥，李世民亲出、疑兵示强，结盟而退，史称「渭水之盟」。',
+    era: '唐',
+    characterId: 'taizong',
+  },
+  {
+    id: 'fanjian',
+    name: '犯颜直谏',
+    type: '策略',
+    domain: '政治',
+    rarity: 'epic',
+    cost: 1,
+    momentum: 3,
+    effects: { weiwang: 2, minxin: 2 },
+    text: '面折廷争，威望 +2、民心 +2，局势 +3。',
+    lore: '魏征前后陈谏二百余事，多不留情面。太宗曾怒称「会须杀此田舍翁」，终以国事为重。',
+    era: '唐',
+    characterId: 'weizheng',
+  },
+  {
+    id: 'shisi',
+    name: '十思之疏',
+    type: '策略',
+    domain: '政治',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 4,
+    effects: { minxin: 4 },
+    text: '上《谏太宗十思疏》，民心 +4，局势 +4。',
+    lore: '「求木之长者，必固其根本；欲流之远者，必浚其泉源。」《十思疏》是唐代政论文名篇。',
+    era: '唐',
+    characterId: 'weizheng',
+  },
+  {
+    id: 'qixi',
+    name: '奇袭阴山',
+    type: '策略',
+    domain: '军事',
+    rarity: 'epic',
+    cost: 2,
+    momentum: 5,
+    effects: { junli: 2 },
+    text: '夜袭阴山，破颉利牙帐，军力 +2，局势 +5。',
+    lore: '贞观四年，李靖率轻骑冒雪奇袭阴山，俘颉利可汗，东突厥亡，唐之北疆由此安定。',
+    era: '唐',
+    characterId: 'lijing',
+  },
+  {
+    id: 'liuhua',
+    name: '六花布阵',
+    type: '策略',
+    domain: '军事',
+    rarity: 'rare',
+    cost: 1,
+    momentum: 3,
+    effects: { junli: 3 },
+    text: '以六花阵练兵，军力 +3，局势 +3。',
+    lore: '李靖据诸葛亮八阵法创「六花阵」，强调队形分合与骑兵协同，著有《卫公兵法》。',
+    era: '唐',
+    characterId: 'lijing',
+  },
+
+  /* 刘彻 */
+  {
+    id: 'tuien',
+    name: '推恩分封',
+    type: '策略',
+    domain: '政治',
+    rarity: 'epic',
+    cost: 2,
+    momentum: 5,
+    effects: { weiwang: 4, minxin: 2 },
+    text: '令诸侯分地于子弟，威望 +4、民心 +2，局势 +5。',
+    lore: '主父偃献策，元朔二年颁「推恩令」：诸侯王死后封地分给诸子，王国自析，中央不战而削藩。',
+    era: '西汉',
+    characterId: 'wudi',
+  },
+  {
+    id: 'yantie',
+    name: '盐铁官营',
+    type: '资源',
+    domain: '经济',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 3,
+    effects: { guoku: 6, minxin: -3 },
+    text: '收盐铁之利归官，国库 +6、民心 −3。',
+    lore: '桑弘羊推行盐铁专卖、均输平准，支撑对匈奴战争；昭帝时「盐铁会议」对此激烈争论。',
+    era: '西汉',
+    characterId: 'wudi',
+  },
+  {
+    id: 'baichu',
+    name: '罢黜百家',
+    type: '策略',
+    domain: '文化',
+    rarity: 'rare',
+    cost: 1,
+    momentum: 3,
+    effects: { weiwang: 2, minxin: -2 },
+    text: '独尊儒术，立五经博士，威望 +2、民心 −2。',
+    lore: '董仲舒对策「诸不在六艺之科、孔子之术者，皆绝其道」，儒学由此成为官方意识形态。',
+    era: '西汉',
+    characterId: 'wudi',
+  },
+  {
+    id: 'cheqi',
+    name: '车骑突阵',
+    type: '策略',
+    domain: '军事',
+    rarity: 'epic',
+    cost: 2,
+    momentum: 5,
+    effects: { junli: 3 },
+    text: '率车骑直捣龙城，军力 +3，局势 +5。',
+    lore: '元光六年，卫青出上谷至龙城，为汉匈战争以来首次深入匈奴腹地的胜利。',
+    era: '西汉',
+    characterId: 'weiqing',
+  },
+  {
+    id: 'hetao',
+    name: '河南之战',
+    type: '策略',
+    domain: '军事',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 4,
+    effects: { junli: 3, guoku: -2 },
+    text: '迂回取河南地，军力 +3、国库 −2。',
+    lore: '元朔二年，卫青取河南地（河套），汉设朔方郡，关中北面防线前推数百里。',
+    era: '西汉',
+    characterId: 'weiqing',
+  },
+  {
+    id: 'bingbi',
+    name: '秉笔直书',
+    type: '策略',
+    domain: '文化',
+    rarity: 'epic',
+    cost: 1,
+    momentum: 3,
+    effects: { weiwang: 2 },
+    text: '据事直书，不虚美、不隐恶，威望 +2，局势 +3。',
+    lore: '「究天人之际，通古今之变，成一家之言。」《史记》开创纪传体通史，为二十四史之首。',
+    era: '西汉',
+    characterId: 'simaqian',
+  },
+  {
+    id: 'fangyi',
+    name: '走访遗老',
+    type: '关系',
+    domain: '文化',
+    rarity: 'common',
+    cost: 0,
+    momentum: 2,
+    draw: 1,
+    text: '遍访故老、网罗旧闻，抽 1 张牌，局势 +2。',
+    lore: '司马迁二十岁南游江淮、上会稽、窥九疑，实地考察古迹，是其史料来源之一。',
+    era: '西汉',
+    characterId: 'simaqian',
+  },
+
+  /* 赵祯 */
+  {
+    id: 'gongzhi',
+    name: '与士共治',
+    type: '策略',
+    domain: '政治',
+    rarity: 'epic',
+    cost: 2,
+    momentum: 4,
+    effects: { weiwang: 3, minxin: 2 },
+    text: '优礼台谏、广开言路，威望 +3、民心 +2。',
+    lore: '宋仁宗朝台谏力量极盛，士大夫「共治天下」的政治自觉在此期形成。',
+    era: '北宋',
+    characterId: 'renzong',
+  },
+  {
+    id: 'qingli',
+    name: '庆历新政',
+    type: '策略',
+    domain: '政治',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 3,
+    effects: { guoku: 3, weiwang: -2 },
+    text: '范仲淹十事疏，国库 +3、威望 −2。',
+    lore: '庆历三年，范仲淹上《答手诏条陈十事》，行明黜陟、抑侥幸、精贡举，旋因反对而罢。',
+    era: '北宋',
+    characterId: 'renzong',
+  },
+  {
+    id: 'kuanren',
+    name: '宽仁之政',
+    type: '策略',
+    domain: '政治',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { minxin: 3 },
+    text: '省刑罚、薄税敛，民心 +3。',
+    lore: '仁宗在位四十二年，史称「为人君，止于仁」，其崩时辽道宗亦为之恸哭。',
+    era: '北宋',
+    characterId: 'renzong',
+  },
+  {
+    id: 'fengya',
+    name: '诗词唱和',
+    type: '策略',
+    domain: '文化',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { weiwang: 2 },
+    text: '与门人唱和，一时纸贵，威望 +2。',
+    lore: '苏轼为宋诗「苏黄」、宋词豪放一派的开创者，其交游圈层本身就是文化网络。',
+    era: '北宋',
+    characterId: 'sushi',
+  },
+  {
+    id: 'zhishui',
+    name: '筑堤治水',
+    type: '策略',
+    domain: '经济',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 4,
+    effects: { minxin: 4 },
+    text: '筑苏堤、浚西湖，民心 +4，局势 +4。',
+    lore: '元祐年间苏轼知杭州，浚西湖、以葑泥筑堤，即今「苏堤」，兼顾水利与交通。',
+    era: '北宋',
+    characterId: 'sushi',
+  },
+  {
+    id: 'dongpo',
+    name: '东坡耕读',
+    type: '资源',
+    domain: '经济',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { guoku: 2, minxin: 2 },
+    text: '躬耕东坡，自号居士，国库 +2、民心 +2。',
+    lore: '乌台诗案后苏轼贬黄州，于城东坡地躬耕，自号「东坡居士」，写下《赤壁赋》。',
+    era: '北宋',
+    characterId: 'sushi',
+  },
+  {
+    id: 'lianhe',
+    name: '连结河朔',
+    type: '关系',
+    domain: '军事',
+    rarity: 'rare',
+    cost: 1,
+    momentum: 3,
+    effects: { junli: 2 },
+    text: '联络河北义军，前后夹击，军力 +2。',
+    lore: '岳飞主张联合河北、河东抗金义军，形成「连结河朔」之策，以民兵扰敌后方。',
+    era: '南宋',
+    characterId: 'yuefei',
+  },
+  {
+    id: 'yancheng',
+    name: '郾城大捷',
+    type: '策略',
+    domain: '军事',
+    rarity: 'epic',
+    cost: 2,
+    momentum: 5,
+    effects: { junli: 4 },
+    text: '以步制骑，大破拐子马，军力 +4，局势 +5。',
+    lore: '绍兴十年郾城之战，岳家军以麻扎刀、提刀入阵，破金军「拐子马」，金人叹「撼山易，撼岳家军难」。',
+    era: '南宋',
+    characterId: 'yuefei',
+  },
+  {
+    id: 'yuejiajun',
+    name: '冻死不拆屋',
+    type: '策略',
+    domain: '军事',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { junli: 2, minxin: 2 },
+    text: '严明军纪，秋毫无犯，军力 +2、民心 +2。',
+    lore: '「冻死不拆屋，饿死不掳掠」是岳家军的军纪，也是其获得民间支持的根本。',
+    era: '南宋',
+    characterId: 'yuefei',
+  },
+]
+
+export const playCards: PlayCard[] = [...generalCards, ...characterCards]
+
+export const cardById = (id: string) => playCards.find((c) => c.id === id)
+
+/** 通用牌 + 每个人物的标志牌，构成初始牌组 */
+export const starterCardIds = Array.from(
+  new Set([
+    ...playCards.filter((c) => c.starter).map((c) => c.id),
+    'tiance',
+    'fanjian',
+    'qixi',
+    'tuien',
+    'cheqi',
+    'bingbi',
+    'gongzhi',
+    'fengya',
+    'lianhe',
+  ]),
+)
+
+export const cardsOfCharacter = (characterId: string) =>
+  playCards.filter((c) => !c.characterId || c.characterId === characterId)
+
+/** 该人物牌组：通用牌始终可用 + 已收录的专属牌 */
+export function deckFor(characterId: string, collection: string[]) {
+  const owned = new Set(collection)
+  return playCards.filter((c) => !c.characterId || (c.characterId === characterId && owned.has(c.id)))
+}
+
+export function shuffle<T>(list: T[]): T[] {
+  const next = [...list]
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[next[i], next[j]] = [next[j], next[i]]
+  }
+  return next
+}
+
+/* ── 记忆卡 ── */
+
+export type MemoryCard = {
+  id: string
+  eventId: string
+  eventName: string
+  era: string
+  year: number
+  characterId: string
+  characterName: string
+  dynastyName: string
+  choiceTitle: string
+  isHistorical: boolean
+  historyChoice: string
+  historyResult: string
+  analysis: string
+  grade: Grade
+  /** 掌握度 0-100 */
+  mastery: number
+  createdAt: string
+  nextReview: string
+}
+
+export const gradeTone: Record<Grade, string> = {
+  上策: 'text-gold border-gold/60',
+  中策: 'text-ink/70 border-ink/25',
+  下策: 'text-rust border-rust/50',
+}
+
+export const gradeBonusText: Record<Grade, string> = {
+  上策: '收益 +50%，损耗 −40%',
+  中策: '按原值结算',
+  下策: '收益 −20%，损耗 +30%',
+}
+
+export const cardTypeTone: Record<CardType, string> = {
+  策略: 'bg-primary/10 text-primary border-primary/30',
+  资源: 'bg-gold/15 text-ink border-gold/60',
+  关系: 'bg-ink/10 text-ink/70 border-ink/20',
+}
+
+/** 卡牌打出的最终结算倍率 */
+export function gradeFactor(grade: Grade) {
+  if (grade === '上策') return { gain: 1.5, loss: 0.6 }
+  if (grade === '下策') return { gain: 0.8, loss: 1.3 }
+  return { gain: 1, loss: 1 }
+}
