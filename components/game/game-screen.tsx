@@ -23,6 +23,7 @@ import {
   type ResourceKey,
   type ResourceState,
 } from '@/lib/game-data'
+import { domainToPath } from '@/lib/endings'
 import { cn } from '@/lib/utils'
 
 const TOTAL_TURNS = 3
@@ -489,7 +490,7 @@ function PlayStage({
           {showHints && (
             <span className="ml-auto hidden items-center gap-1 text-gold/60 sm:flex">
               <Anchor className="size-3" aria-hidden="true" />
-              出牌改变过程，抉择才定结局
+              出牌定政风，抉择定国势，合成史评
             </span>
           )}
         </div>
@@ -794,6 +795,14 @@ function ResultSheet({
   nextEventName?: string
   onContinue: () => void
 }) {
+  /* 本局打出的牌把国势推向哪一路 —— 让出牌和结局之间有可见的因果 */
+  const tally = played.reduce<Record<string, number>>((acc, card) => {
+    const path = domainToPath[card.domain]
+    acc[path] = (acc[path] ?? 0) + 1
+    return acc
+  }, {})
+  const mainPath = Object.entries(tally).sort((a, b) => b[1] - a[1])[0]?.[0]
+
   return (
     <div className="animate-in fade-in slide-in-from-bottom-6 duration-500">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -840,7 +849,10 @@ function ResultSheet({
       <div className="mt-2 rounded-sm border border-gold/25 bg-ink/60 p-3 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] tracking-[0.35em] text-gold">史 鉴 解 析</p>
-          <p className="text-[10px] text-paper/40">本局出牌 {played.length} 张 · {played.map((c) => c.name).slice(0, 4).join('、')}</p>
+          <p className="text-[10px] text-paper/40">
+            本局出牌 {played.length} 张
+            {mainPath ? ` · 国势推向「${mainPath}」` : ''} · {played.map((c) => c.name).slice(0, 4).join('、')}
+          </p>
         </div>
         <p className="mt-1 text-[11.5px] leading-[1.8] text-paper/75">{event.history.analysis}</p>
       </div>

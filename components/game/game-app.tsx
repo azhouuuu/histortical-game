@@ -6,6 +6,7 @@ import { DynastySelect } from './dynasty-select'
 import { CharacterSelect } from './character-select'
 import { EventSelect } from './event-select'
 import { GameScreen, type EventResult } from './game-screen'
+import { EndingScreen } from './ending-screen'
 import { CardCodex } from './card-codex'
 import { SettingsDialog } from './settings-dialog'
 import { SaveDialog } from './save-dialog'
@@ -33,8 +34,9 @@ import {
   starterCardIds,
   type MemoryCard,
 } from '@/lib/cards'
+import { addEventToRun, emptyRun, judgeEnding, type RunStats } from '@/lib/endings'
 
-type View = 'menu' | 'dynasties' | 'characters' | 'events' | 'game'
+type View = 'menu' | 'dynasties' | 'characters' | 'events' | 'game' | 'ending'
 
 const SAVES_KEY = 'lishi-rensheng:saves'
 const SETTINGS_KEY = 'lishi-rensheng:settings'
@@ -67,6 +69,8 @@ export function GameApp() {
   const [eventIndex, setEventIndex] = useState(0)
   const [highlight, setHighlight] = useState<number | null>(null)
   const [resources, setResources] = useState<ResourceState>(initialResources)
+  /** 一条人物线上的累计账：出牌表现、施政倾向、史实契合 */
+  const [run, setRun] = useState<RunStats>(emptyRun)
   const [completed, setCompleted] = useState<Record<string, number[]>>({})
   const [picks, setPicks] = useState<Record<string, boolean[]>>({})
   const [settings, setSettings] = useState<GameSettings>(defaultSettings)
@@ -175,6 +179,7 @@ export function GameApp() {
     setEventIndex(0)
     setHighlight(null)
     setResources(initialResources)
+    setRun(emptyRun())
     setCompleted((prev) => ({ ...prev, [next.id]: prev[next.id] ?? [] }))
     setPicks((prev) => ({ ...prev, [next.id]: prev[next.id] ?? [] }))
     setView('events')
@@ -216,6 +221,21 @@ export function GameApp() {
   const finishEvent = (result: EventResult) => {
     if (!character) return
     const current = character.events[eventIndex]
+    const firstClear = !(completed[character.id] ?? []).includes(eventIndex)
+
+    /* 这一局的账记进人物线：出牌表现、政风、是否合史。
+       重玩已收录的事件不再重复计入，免得刷分。 */
+    if (firstClear) {
+      setRun((prev) =>
+        addEventToRun(prev, {
+          momentum: result.momentum,
+          goal: result.goal,
+          domains: result.played.map((c) => c.domain),
+          isHistorical: result.choice.isHistorical,
+        }),
+      )
+    }
+
     setCompleted((prev) => {
       const list = prev[character.id] ?? []
       return list.includes(eventIndex) ? prev : { ...prev, [character.id]: [...list, eventIndex] }
@@ -258,11 +278,12 @@ export function GameApp() {
     if (next) {
       setHighlight(eventIndex + 1)
       showToast(`记忆卡已收录${gainedText}；解锁「${next.name}」`)
+      setView('events')
     } else {
       setHighlight(null)
-      showToast(`记忆卡已收录${gainedText} · 此人物告一段落`)
+      showToast(`一条人物线走完${gainedText} · 史评已成`)
+      setView('ending')
     }
-    setView('events')
   }
 
   const deck = useMemo(
@@ -399,6 +420,11 @@ export function GameApp() {
           }}
           accuracy={accuracyOf(character.id)}
           resources={resources}
+          run={run}
+          onEnding={() => {
+            playSound('page', sound)
+            setView('ending')
+          }}
         />
       )}
 
@@ -424,6 +450,34 @@ export function GameApp() {
           onSave={() => setSaveMode('save')}
           onSettings={() => setSettingsOpen(true)}
           onCodex={() => setCodexOpen(true)}
+        />
+      )}
+
+      {view === 'ending' && character && (
+        <EndingScreen
+          character={character}
+          dynasty={dynasty}
+          verdict={judgeEnding(character.id, run, resources)}
+          resources={resources}
+          run={run}
+          onReplay={() => {
+            playSound('confirm', sound)
+            setResources(initialResources)
+            setRun(emptyRun())
+            setCompleted((prev) => ({ ...prev, [character.id]: [] }))
+            setPicks((prev) => ({ ...prev, [character.id]: [] }))
+            setEventIndex(0)
+            setHighlight(0)
+            setView('events')
+          }}
+          onBack={() => {
+            playSound('page', sound)
+            setView('events')
+          }}
+          onMenu={() => {
+            playSound('page', sound)
+            setView('menu')
+          }}
         />
       )}
 

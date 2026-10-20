@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { ArrowLeft, ArrowRight, Check, Home, Lock, Play } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Check, Home, Lock, Play } from 'lucide-react'
 import {
   isEventUnlocked,
   nextEventIndex,
@@ -12,6 +12,7 @@ import {
   type GameEvent,
   type ResourceState,
 } from '@/lib/game-data'
+import type { PathKey, RunStats } from '@/lib/endings'
 import { cn } from '@/lib/utils'
 
 type EventSelectProps = {
@@ -20,12 +21,14 @@ type EventSelectProps = {
   completed: number[]
   accuracy: number
   resources: ResourceState
+  run: RunStats
   /** 刚解锁、需要高亮的一则 */
   highlight?: number | null
   onOpen: (index: number) => void
   onLocked: (event: GameEvent) => void
   onBack: () => void
   onMenu: () => void
+  onEnding: () => void
 }
 
 const yearLabel = (year: number) => (year < 0 ? `前 ${-year}` : String(year))
@@ -36,16 +39,23 @@ export function EventSelect({
   completed,
   accuracy,
   resources,
+  run,
   highlight,
   onOpen,
   onLocked,
   onBack,
   onMenu,
+  onEnding,
 }: EventSelectProps) {
   const items = orderedEvents(character)
   const total = character.events.length
   const done = completed.length
   const current = nextEventIndex(character, completed)
+  /* 已经打过的牌把施政推向了哪一路 */
+  const mainPath = (Object.entries(run.paths) as [PathKey, number][]).reduce(
+    (best, cur) => (cur[1] > best[1] ? cur : best),
+    ['文治', 0] as [PathKey, number],
+  )
 
   return (
     <main className="relative min-h-dvh overflow-hidden bg-paper text-ink">
@@ -123,8 +133,14 @@ export function EventSelect({
               <span className="font-display text-sm text-ink tabular-nums">{resources[r.key]}</span>
             </li>
           ))}
-          <li className="ml-auto self-center text-[10px] tracking-widest text-ink/35">
-            依史事先后排列
+          <li className="ml-auto self-center text-[10px] tracking-widest text-ink/40">
+            {mainPath[1] > 0 ? (
+              <>
+                已出 {run.cardsPlayed} 牌 · 施政偏「<span className="text-primary">{mainPath[0]}</span>」
+              </>
+            ) : (
+              '依史事先后排列'
+            )}
           </li>
         </ul>
 
@@ -165,9 +181,21 @@ export function EventSelect({
           })}
         </ol>
 
-        <p className="mt-auto pb-2 text-center text-[11px] tracking-widest text-ink/35">
-          每一则事件可重玩 · 历史锚点的结局不会改变
-        </p>
+        <div className="mt-auto flex flex-col items-center gap-2.5 pb-2">
+          {done >= total && (
+            <button
+              type="button"
+              onClick={onEnding}
+              className="group flex items-center gap-2 rounded-sm border border-primary bg-primary px-4 py-2 text-[12.5px] tracking-[0.2em] text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            >
+              <BookOpen className="size-4" aria-hidden="true" />
+              查看史评结局
+            </button>
+          )}
+          <p className="text-center text-[11px] tracking-widest text-ink/35">
+            每一则事件可重玩 · 历史锚点的结局不会改变
+          </p>
+        </div>
       </div>
     </main>
   )
