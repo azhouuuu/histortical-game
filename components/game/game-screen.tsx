@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
-import { Anchor, BookOpen, Check, ChevronRight, Sparkles, X } from 'lucide-react'
+import { Anchor, BookOpen, Check, ChevronRight, Lock, Sparkles, X } from 'lucide-react'
 import { GameHud } from './game-hud'
 import { CardFace } from './card-face'
 import { EventScroll } from './event-scroll'
@@ -25,6 +25,7 @@ import {
   type ResourceState,
 } from '@/lib/game-data'
 import { domainToPath } from '@/lib/endings'
+import { gateAll } from '@/lib/gate'
 import { composeEcho, type Beat } from '@/lib/narrative'
 import { cn } from '@/lib/utils'
 
@@ -215,6 +216,17 @@ export function GameScreen({
      回响是打牌与剧情之间的转换器：你打了什么牌，这一页就写什么。 */
   const endTurn = () => {
     if (phase !== 'play') return
+    /* 空转一回合不是「中立」。
+       以前整回合一张牌不打，唯一的代价是局势不涨，等于安全跳过；
+       现在朝野看着主上不发一言，人心与威望都要实打实地掉。 */
+    if (battle.turnPlayed.length === 0) {
+      onApply({ minxin: -2, weiwang: -2 })
+      pushFloaters([
+        { label: '民心', delta: -2 },
+        { label: '威望', delta: -2 },
+      ])
+      playSound('loss', sound)
+    }
     const beat: Beat = {
       ...composeEcho({
         turn: battle.turn,
@@ -366,6 +378,8 @@ export function GameScreen({
                   event={event}
                   grade={grade}
                   bonusNote={gradeBonusText[grade]}
+                  momentum={battle.momentum}
+                  played={battle.played}
                   onChoose={choose}
                   showHints={showHints}
                 />
@@ -740,14 +754,22 @@ function ChoiceDeck({
   grade,
   bonusNote,
   showHints,
+  momentum,
+  played,
   onChoose,
 }: {
   event: GameEvent
   grade: Grade
   bonusNote: string
   showHints: boolean
+  momentum: number
+  played: PlayCard[]
   onChoose: (choice: Choice) => void
 }) {
+  const gates = gateAll(event, momentum, played)
+  const openCount = gates.filter((g) => !g.gate.locked).length
+  const anchor = gates.find((g) => g.choice.isHistorical)
+
   return (
     <div className="animate-in fade-in slide-in-from-bottom-3 duration-700">
       <div className="flex flex-wrap items-center gap-2.5 text-[11px] tracking-[0.4em] text-gold">
@@ -766,49 +788,80 @@ function ChoiceDeck({
           史笔 · {grade}
         </span>
       </div>
-      <p className="mt-1 text-[10.5px] tracking-widest text-paper/40">本局结算：{bonusNote}</p>
+      <p className="mt-1 text-[10.5px] tracking-widest text-paper/40">
+        本局结算：{bonusNote} · 可落笔者 {openCount}/{gates.length}
+        {anchor?.gate.locked ? ` · 最要紧的一步还差 ${anchor.gate.need - anchor.gate.have} 分局势` : ''}
+      </p>
 
       <ul className="mt-2.5 grid gap-2 sm:grid-cols-3 sm:gap-2.5">
-        {event.choices.map((choice, index) => (
+        {gates.map(({ choice, gate }, index) => (
           <li
             key={choice.id}
             className="animate-card-deal flex"
             style={{ animationDelay: `${index * 90}ms` }}
           >
-            <button
-              type="button"
-              onClick={() => onChoose(choice)}
-              className="group relative flex w-full flex-col gap-1.5 rounded-sm border border-gold/35 bg-ink/70 p-3.5 text-left backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-gold hover:bg-ink/80 hover:shadow-[0_12px_30px_-12px_rgba(0,0,0,0.9)] focus-visible:-translate-y-1 focus-visible:border-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-1 rounded-[2px] border border-transparent transition-colors group-hover:border-gold/20"
-              />
-              <span className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-gold/50 font-display text-sm leading-none text-gold transition-colors group-hover:border-gold group-hover:bg-gold group-hover:text-ink">
-                  {'甲乙丙丁'[index]}
-                </span>
-                <span className="text-[15px] leading-snug font-semibold text-paper transition-colors group-hover:text-gold">
-                  {choice.title}
-                </span>
-              </span>
-              <span className="line-clamp-2 text-[12px] leading-relaxed text-paper/65">{choice.detail}</span>
-              <span className="mt-auto flex flex-wrap gap-1 pt-1">
-                {(Object.entries(choice.effects) as [ResourceKey, number][]).map(([key, delta]) => (
-                  <span
-                    key={key}
-                    className={cn(
-                      'rounded-[2px] border px-1.5 py-0.5 text-[10.5px] tabular-nums',
-                      delta > 0
-                        ? 'border-gold/50 bg-gold/10 text-gold'
-                        : 'border-rust/50 bg-rust/10 text-rust',
-                    )}
-                  >
-                    {resourceLabel(key)} {delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`}
+            {gate.locked ? (
+              <div
+                className="relative flex w-full flex-col gap-1.5 overflow-hidden rounded-sm border border-dashed border-paper/12 bg-ink/35 p-3.5 backdrop-blur-sm"
+                aria-disabled="true"
+              >
+                {/* 封条：一条墨痕压住标题，意思是这一步此刻不在你手里 */}
+                <span className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-paper/15 font-display text-sm leading-none text-paper/25">
+                    {'甲乙丙丁'[index]}
                   </span>
-                ))}
-              </span>
-            </button>
+                  <span className="text-[15px] leading-snug font-semibold text-paper/25 select-none">
+                    {choice.title}
+                  </span>
+                </span>
+                <span className="line-clamp-2 text-[12px] leading-relaxed text-paper/20 select-none">
+                  {choice.detail}
+                </span>
+                <span className="mt-auto flex items-center gap-1.5 pt-1 text-[10px] leading-relaxed text-rust/65">
+                  <Lock className="size-3 shrink-0" aria-hidden="true" />
+                  {gate.note}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,oklch(0.2_0.01_40/0.28)_0px,oklch(0.2_0.01_40/0.28)_1px,transparent_1px,transparent_7px)]"
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onChoose(choice)}
+                className="group relative flex w-full flex-col gap-1.5 rounded-sm border border-gold/35 bg-ink/70 p-3.5 text-left backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-gold hover:bg-ink/80 hover:shadow-[0_12px_30px_-12px_rgba(0,0,0,0.9)] focus-visible:-translate-y-1 focus-visible:border-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-1 rounded-[2px] border border-transparent transition-colors group-hover:border-gold/20"
+                />
+                <span className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-gold/50 font-display text-sm leading-none text-gold transition-colors group-hover:border-gold group-hover:bg-gold group-hover:text-ink">
+                    {'甲乙丙丁'[index]}
+                  </span>
+                  <span className="text-[15px] leading-snug font-semibold text-paper transition-colors group-hover:text-gold">
+                    {choice.title}
+                  </span>
+                </span>
+                <span className="line-clamp-2 text-[12px] leading-relaxed text-paper/65">{choice.detail}</span>
+                <span className="mt-auto flex flex-wrap gap-1 pt-1">
+                  {(Object.entries(choice.effects) as [ResourceKey, number][]).map(([key, delta]) => (
+                    <span
+                      key={key}
+                      className={cn(
+                        'rounded-[2px] border px-1.5 py-0.5 text-[10.5px] tabular-nums',
+                        delta > 0
+                          ? 'border-gold/50 bg-gold/10 text-gold'
+                          : 'border-rust/50 bg-rust/10 text-rust',
+                      )}
+                    >
+                      {resourceLabel(key)} {delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -882,11 +935,17 @@ function ResultSheet({
           史笔 {grade} · 局势 {momentum}/{goal}
         </span>
         <p className="text-[11px] tracking-[0.15em] text-paper/45">{choice.aftermath}</p>
+        {played.length === 0 && (
+          <span className="flex items-center gap-1 rounded-[2px] border border-rust/50 bg-rust/10 px-2 py-0.5 text-[10.5px] tracking-[0.15em] text-rust">
+            <Lock className="size-3" aria-hidden="true" />
+            本局未出一策
+          </span>
+        )}
       </div>
 
       <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
         <div className="rounded-sm border border-gold/30 bg-ink/70 p-3 backdrop-blur-md">
-          <p className="font-display text-base text-gold">你的结局</p>
+          <p className="font-display text-base text-gold">你的抉择</p>
           <p className="mt-0.5 text-xs font-semibold text-paper">{choice.title}</p>
           <p className="mt-1 text-[11.5px] leading-relaxed text-paper/70">{choice.outcome}</p>
         </div>

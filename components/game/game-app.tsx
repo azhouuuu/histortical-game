@@ -288,7 +288,7 @@ export function GameApp() {
   }
 
   const deck = useMemo(
-    () => (character ? deckFor(character.id, collection) : []),
+    () => (character ? deckFor(character.id, collection, character.dynastyId) : []),
     [character, collection],
   )
 

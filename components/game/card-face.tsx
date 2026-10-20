@@ -42,15 +42,18 @@ export function CardFace({
         className,
       )}
     >
-      {/* 图版：卡面上部三分之一的一幅横幅水墨，下沿化进纸里 */}
+      {/* 图版：卡面上部一幅横幅水墨，下沿化进纸里 */}
       <span
         aria-hidden="true"
-        className={cn('relative block w-full shrink-0 overflow-hidden', grid ? 'h-[35%]' : 'h-[38%]')}
+        className={cn('relative block w-full shrink-0 overflow-hidden', grid ? 'h-[35%]' : 'h-[40%]')}
       >
         <CardArt domain={card.domain} seed={card.id} rarity={card.rarity} simple={grid} />
+        {/* 下沿压一层纸色，墨色不硬切 */}
+        <span className="absolute inset-x-0 bottom-0 h-3 bg-[linear-gradient(to_top,oklch(0.975_0.016_84/0.9),transparent)]" />
       </span>
-      {/* 图版下的装裱线 */}
-      <span aria-hidden="true" className="relative h-px w-full shrink-0 bg-rust/30" />
+      {/* 图版下的装裱线：一道细朱线 + 一道淡影 */}
+      <span aria-hidden="true" className="relative h-px w-full shrink-0 bg-rust/35" />
+      <span aria-hidden="true" className="relative h-[2px] w-full shrink-0 bg-[linear-gradient(to_bottom,oklch(0.5_0.04_66/0.12),transparent)]" />
       {/* 四角压暗，卡面有点像被翻旧了 */}
       <span
         aria-hidden="true"

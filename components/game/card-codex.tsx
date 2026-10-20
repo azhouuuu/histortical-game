@@ -38,8 +38,21 @@ export function CardCodex({
 
   if (!open) return null
 
+  /* 通用牌分朝立卷 —— 制度牌不能跨代混看，否则图鉴里会显得汉唐宋不分 */
+  const dynastyTitles: { id: string; label: string }[] = [
+    { id: 'han', label: '汉制 · 通用' },
+    { id: 'tang', label: '唐制 · 通用' },
+    { id: 'song', label: '宋制 · 通用' },
+    { id: 'all', label: '通代' },
+  ]
+
   const groups: { label: string; items: PlayCard[] }[] = [
-    { label: '通用', items: playCards.filter((c) => !c.characterId) },
+    ...dynastyTitles
+      .map((d) => ({
+        label: d.label,
+        items: playCards.filter((c) => !c.characterId && (c.dynasty ?? 'all') === d.id),
+      }))
+      .filter((g) => g.items.length > 0),
     ...Array.from(new Set(playCards.filter((c) => c.characterId).map((c) => c.characterId!))).map((id) => ({
       label: characterNameOf(id),
       items: playCards.filter((c) => c.characterId === id),

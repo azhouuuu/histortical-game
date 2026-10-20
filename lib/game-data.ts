@@ -265,6 +265,12 @@ export type Dynasty = {
   accent: string
   /** 卡片底色径向渐变 */
   glow: string
+  /** 择朝横幅的背景水墨 */
+  image: string
+  /** 横幅裁切时的取景位置 */
+  focus: string
+  /** 画的主体在左侧时镜向，把亭台让到压墨少的一侧 */
+  flip?: boolean
   available: boolean
 }
 
@@ -278,6 +284,9 @@ export const dynasties: Dynasty[] = [
     description: '郡县、度量、文字一统，十五年而亡。',
     accent: 'oklch(0.56 0.03 60)',
     glow: 'radial-gradient(ellipse at 50% 30%, oklch(0.3 0.02 60 / 0.9) 0%, oklch(0.16 0.008 60 / 0.98) 75%)',
+    image: '/images/dynasty-qin.jpg',
+    focus: '50% 58%',
+    flip: true,
     available: false,
   },
   {
@@ -289,6 +298,8 @@ export const dynasties: Dynasty[] = [
     description: '黄老之后独尊儒术，从和亲到封狼居胥，四百年间定型了中国。',
     accent: 'oklch(0.66 0.14 45)',
     glow: 'radial-gradient(ellipse at 50% 28%, oklch(0.34 0.06 45 / 0.95) 0%, oklch(0.15 0.012 45 / 0.98) 78%)',
+    image: '/images/dynasty-han.jpg',
+    focus: '50% 66%',
     available: true,
   },
   {
@@ -300,6 +311,9 @@ export const dynasties: Dynasty[] = [
     description: '胡汉交融、门阀未散，贞观与开元之间，是帝王与谏臣互相拉扯的时代。',
     accent: 'oklch(0.76 0.1 82)',
     glow: 'radial-gradient(ellipse at 50% 28%, oklch(0.36 0.05 70 / 0.95) 0%, oklch(0.16 0.012 60 / 0.98) 78%)',
+    image: '/images/dynasty-tang.jpg',
+    focus: '50% 56%',
+    flip: true,
     available: true,
   },
   {
@@ -311,6 +325,9 @@ export const dynasties: Dynasty[] = [
     description: '文治登峰，武功跛足。党争、变法与偏安，构成这个王朝的底色。',
     accent: 'oklch(0.66 0.07 195)',
     glow: 'radial-gradient(ellipse at 50% 28%, oklch(0.3 0.04 205 / 0.95) 0%, oklch(0.15 0.012 220 / 0.98) 78%)',
+    image: '/images/dynasty-song.jpg',
+    focus: '50% 58%',
+    flip: true,
     available: true,
   },
   {
@@ -322,6 +339,8 @@ export const dynasties: Dynasty[] = [
     description: '洪武之严、永乐之远、万历之怠，剧本正在撰写。',
     accent: 'oklch(0.58 0.09 25)',
     glow: 'radial-gradient(ellipse at 50% 28%, oklch(0.26 0.04 25 / 0.95) 0%, oklch(0.14 0.01 25 / 0.98) 78%)',
+    image: '/images/dynasty-ming.jpg',
+    focus: '50% 60%',
     available: false,
   },
 ]

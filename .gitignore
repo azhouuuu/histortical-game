@@ -16,3 +16,7 @@ node_modules
 .DS_Store
 # build info
 tsconfig.tsbuildinfo
+
+# 构建产物备份
+.next.bak-*/
+trash-next-*/

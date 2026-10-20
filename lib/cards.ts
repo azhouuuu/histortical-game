@@ -11,6 +11,9 @@ export type CardType = '策略' | '资源' | '关系'
 export type CardDomain = '政治' | '军事' | '经济' | '文化' | '外交'
 export type Grade = '上策' | '中策' | '下策'
 
+/** 通用牌的适用朝代。制度性的牌只在一个朝代讲得通，不能跨代乱用。 */
+export type CardDynasty = 'han' | 'tang' | 'song' | 'all'
+
 export type PlayCard = {
   id: string
   name: string
@@ -27,6 +30,8 @@ export type PlayCard = {
   /** 史识解析 —— 与教材知识点对齐 */
   lore: string
   era: string
+  /** 通用牌限定的朝代；缺省为通代可用 */
+  dynasty?: CardDynasty
   /** 专属人物；缺省为通用牌 */
   characterId?: string
   /** 初始就在牌组里 */
@@ -47,9 +52,12 @@ export const rarityTone: Record<CardRarity, string> = {
   epic: 'border-rust',
 }
 
-/* ── 通用牌：始终在牌组中 ── */
+/* ── 通用牌 ──
+   通用牌以前是「通代」混用：李世民手里能打出汉代的察举、曹魏的屯田，
+   南宋岳飞也在打西汉的常平仓 —— 制度类的牌跨代就讲不通了。
+   现在按朝代拆开：制度牌只归本朝，只有真正跨代的战法、朝议、用间才留作 all。 */
 
-const generalCards: PlayCard[] = [
+const hanCards: PlayCard[] = [
   {
     id: 'chaju',
     name: '察举贤良',
@@ -60,8 +68,9 @@ const generalCards: PlayCard[] = [
     momentum: 2,
     effects: { weiwang: 3 },
     text: '令郡国举孝廉、茂才入朝，威望 +3，局势 +2。',
-    lore: '汉代选官以察举为主，孝廉重德行、茂才重才学。武帝后又有太学与考试，选官逐渐制度化。',
-    era: '两汉',
+    lore: '汉代选官以察举为主，孝廉重德行、茂才重才学。武帝后又有太学与考试，选官渐次制度化。',
+    era: '西汉',
+    dynasty: 'han',
     starter: true,
   },
   {
@@ -74,22 +83,9 @@ const generalCards: PlayCard[] = [
     momentum: 2,
     effects: { minxin: 4 },
     text: '减田租、省力役，民心 +4，局势 +2。',
-    lore: '汉初田租「十五税一」，文帝时减为「三十税一」，并一度全免田租，是「文景之治」的基础。',
-    era: '两汉',
-    starter: true,
-  },
-  {
-    id: 'zhengjun',
-    name: '整军经武',
-    type: '策略',
-    domain: '军事',
-    rarity: 'common',
-    cost: 1,
-    momentum: 2,
-    effects: { junli: 3 },
-    text: '校阅部曲、修缮甲兵，军力 +3，局势 +2。',
-    lore: '「整军经武」出自《左传》，指整顿军队、经营武备，是先秦以来治军的常法。',
-    era: '通代',
+    lore: '汉初田租「十五税一」，文帝时减为「三十税一」，并一度全免田租，是「文景之治」的家底。',
+    era: '西汉',
+    dynasty: 'han',
     starter: true,
   },
   {
@@ -102,8 +98,168 @@ const generalCards: PlayCard[] = [
     momentum: 2,
     effects: { minxin: 3, guoku: -2 },
     text: '发常平仓粟赈饥，民心 +3、国库 −2。',
-    lore: '常平仓始于西汉耿寿昌，谷贱时买入、谷贵时卖出，用以平抑粮价、备荒赈灾。',
-    era: '两汉',
+    lore: '常平仓立于西汉，宣帝时耿寿昌奏设：谷贱时买入、谷贵时卖出，用以平抑粮价、备荒赈灾。',
+    era: '西汉',
+    dynasty: 'han',
+    starter: true,
+  },
+  {
+    id: 'tuntian',
+    name: '募民实边',
+    type: '资源',
+    domain: '经济',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 4,
+    effects: { guoku: 4, junli: 2 },
+    text: '募民徙塞下，且耕且守，国库 +4、军力 +2。',
+    lore: '晁错上《守边劝农疏》，主张募民徙塞、家室相保；赵充国后来在金城屯田，以耕养战、省转输之费。',
+    era: '西汉',
+    dynasty: 'han',
+    starter: true,
+  },
+]
+
+const tangCards: PlayCard[] = [
+  {
+    id: 'keju',
+    name: '科举取士',
+    type: '策略',
+    domain: '政治',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { weiwang: 3, minxin: 1 },
+    text: '开进士科，取天下寒俊，威望 +3、民心 +1。',
+    lore: '唐代科举以进士、明经两科为主，进士尤重诗赋。「天下英雄入吾彀中」正是太宗对新科进士的感叹。',
+    era: '唐',
+    dynasty: 'tang',
+    starter: true,
+  },
+  {
+    id: 'fubing',
+    name: '府兵番上',
+    type: '策略',
+    domain: '军事',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { junli: 3, guoku: 1 },
+    text: '点府兵轮番宿卫，兵农合一，军力 +3、国库 +1。',
+    lore: '唐初行府兵制，折冲府统兵，平时务农、番上宿卫，兵器粮糗自备，故朝廷养兵之费极省。',
+    era: '唐',
+    dynasty: 'tang',
+    starter: true,
+  },
+  {
+    id: 'zuyongdiao',
+    name: '租庸调法',
+    type: '资源',
+    domain: '经济',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 3,
+    effects: { guoku: 4, minxin: 2 },
+    text: '定租庸调，有田则有租、有身则有庸，国库 +4、民心 +2。',
+    lore: '唐初以均田制为底，行租庸调：租纳粟、调纳绢、庸代役。以绢代役，使农民不必弃农从役。',
+    era: '唐',
+    dynasty: 'tang',
+    starter: true,
+  },
+  {
+    id: 'fengshi',
+    name: '封事上达',
+    type: '关系',
+    domain: '政治',
+    rarity: 'common',
+    cost: 0,
+    momentum: 1,
+    effects: { weiwang: 1, minxin: 1 },
+    text: '许百官密封言事，直达御前，威望 +1、民心 +1。',
+    lore: '唐制有「封事」，臣下奏疏可囊封上呈，不经中书门下。武则天又置铜匦四匦，广开言路，也开了告密之门。',
+    era: '唐',
+    dynasty: 'tang',
+    starter: true,
+  },
+]
+
+const songCards: PlayCard[] = [
+  {
+    id: 'tainjian',
+    name: '台谏风闻',
+    type: '策略',
+    domain: '政治',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { weiwang: 3, junli: -1 },
+    text: '许台谏风闻言事，威望 +3、军力 −1。',
+    lore: '宋制台谏合一，御史与谏官皆可「风闻言事」，不必有实据。士大夫借此制约相权，也常演成党争。',
+    era: '北宋',
+    dynasty: 'song',
+    starter: true,
+  },
+  {
+    id: 'mubing',
+    name: '募兵养禁军',
+    type: '资源',
+    domain: '军事',
+    rarity: 'rare',
+    cost: 2,
+    momentum: 4,
+    effects: { junli: 5, guoku: -4 },
+    text: '募饥民为兵，强干弱枝，军力 +5、国库 −4。',
+    lore: '宋以募兵代府兵，灾年招流民入伍以防民变。禁军百万而战力不振，「冗兵」遂为三冗之首。',
+    era: '北宋',
+    dynasty: 'song',
+    starter: true,
+  },
+  {
+    id: 'jiaozi',
+    name: '交子通商',
+    type: '资源',
+    domain: '经济',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { guoku: 3, minxin: 1 },
+    text: '行交子、通榷场，国库 +3、民心 +1。',
+    lore: '交子起于北宋成都商人之私券，后由官设交子务发行，是世界最早的纸币。宋代商税与海外市舶之利，远超汉唐。',
+    era: '北宋',
+    dynasty: 'song',
+    starter: true,
+  },
+  {
+    id: 'shuyuan',
+    name: '书院讲学',
+    type: '策略',
+    domain: '文化',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { minxin: 3, weiwang: 1 },
+    text: '兴书院、立学规，民心 +3、威望 +1。',
+    lore: '宋初四大书院并起，讲学与科举并行。理学由此养成，士人「为天地立心」的自许亦自此始。',
+    era: '北宋',
+    dynasty: 'song',
+    starter: true,
+  },
+]
+
+/** 真正的跨代牌：战法、朝议、用间，三代皆通 */
+const commonCards: PlayCard[] = [
+  {
+    id: 'zhengjun',
+    name: '整军经武',
+    type: '策略',
+    domain: '军事',
+    rarity: 'common',
+    cost: 1,
+    momentum: 2,
+    effects: { junli: 3 },
+    text: '校阅部曲、修缮甲兵，军力 +3，局势 +2。',
+    lore: '「整军经武」出自《左传》，指整顿军队、经营武备，是先秦以来治军的常法。',
+    era: '通代',
     starter: true,
   },
   {
@@ -121,34 +277,6 @@ const generalCards: PlayCard[] = [
     starter: true,
   },
   {
-    id: 'mizou',
-    name: '密奏入对',
-    type: '关系',
-    domain: '政治',
-    rarity: 'common',
-    cost: 0,
-    momentum: 1,
-    effects: { weiwang: 1 },
-    text: '以密折直达御前，威望 +1，局势 +1。',
-    lore: '密奏制度在唐代渐成，武则天设铜匦受密奏；清代密折制度则使皇帝直接掌握地方实情。',
-    era: '唐',
-    starter: true,
-  },
-  {
-    id: 'tuntian',
-    name: '募民屯田',
-    type: '资源',
-    domain: '经济',
-    rarity: 'rare',
-    cost: 2,
-    momentum: 4,
-    effects: { guoku: 4, junli: 2 },
-    text: '边地屯田、且耕且守，国库 +4、军力 +2。',
-    lore: '曹魏大兴屯田，以「兵屯」「民屯」解决军粮转运之难，是乱世恢复生产的关键手段。',
-    era: '三国',
-    starter: true,
-  },
-  {
     id: 'yongjian',
     name: '遣间用谍',
     type: '关系',
@@ -162,6 +290,13 @@ const generalCards: PlayCard[] = [
     era: '先秦',
     starter: true,
   },
+]
+
+const generalCards: PlayCard[] = [
+  ...hanCards,
+  ...tangCards,
+  ...songCards,
+  ...commonCards,
 ]
 
 /* ── 专属牌：随人物与事件推进逐步收录 ── */
@@ -519,10 +654,14 @@ export const starterCardIds = Array.from(
 export const cardsOfCharacter = (characterId: string) =>
   playCards.filter((c) => !c.characterId || c.characterId === characterId)
 
-/** 该人物牌组：通用牌始终可用 + 已收录的专属牌 */
-export function deckFor(characterId: string, collection: string[]) {
+/** 该人物牌组：本朝通用牌 + 已收录的专属牌 */
+export function deckFor(characterId: string, collection: string[], dynastyId = 'han') {
   const owned = new Set(collection)
-  return playCards.filter((c) => !c.characterId || (c.characterId === characterId && owned.has(c.id)))
+  return playCards.filter((c) => {
+    if (c.characterId) return c.characterId === characterId && owned.has(c.id)
+    const limit = c.dynasty ?? 'all'
+    return limit === 'all' || limit === dynastyId
+  })
 }
 
 export function shuffle<T>(list: T[]): T[] {
