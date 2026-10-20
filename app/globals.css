@@ -85,6 +85,38 @@
     radial-gradient(circle at 85% 90%, oklch(0.6 0.06 60 / 0.15), transparent 50%);
 }
 
+/* ── 水墨题跋卡 ──
+   一张压在画面上的宣纸：纸白为底，四周有几团淡墨晕，
+   纤维纹用两组极淡的斜向细线叠出来，不做圆角。 */
+@utility ink-scroll {
+  background-color: oklch(0.955 0.018 82 / 0.97);
+  background-image:
+    radial-gradient(circle at 88% 9%, transparent 0 8%, oklch(0.44 0.02 60 / 0.1) 9.5%, transparent 16%),
+    radial-gradient(circle at 13% 91%, transparent 0 6%, oklch(0.4 0.02 60 / 0.12) 7.5%, transparent 14%),
+    radial-gradient(ellipse 118% 108% at 50% 50%, transparent 52%, oklch(0.38 0.02 60 / 0.11) 100%),
+    radial-gradient(ellipse 58% 42% at 6% 2%, oklch(0.36 0.02 62 / 0.16), transparent 62%),
+    radial-gradient(ellipse 52% 56% at 98% 104%, oklch(0.32 0.02 62 / 0.19), transparent 58%),
+    radial-gradient(ellipse 80% 38% at 42% 122%, oklch(0.4 0.03 68 / 0.12), transparent 66%),
+    radial-gradient(ellipse 30% 26% at 72% 0%, oklch(0.38 0.02 62 / 0.09), transparent 70%),
+    repeating-linear-gradient(93deg, oklch(0.34 0.012 62 / 0.03) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(3deg, oklch(0.34 0.012 62 / 0.024) 0 1px, transparent 1px 5px);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.5),
+    inset 0 0 34px oklch(0.52 0.03 65 / 0.2),
+    0 22px 44px -22px oklch(0.06 0 0 / 0.9);
+}
+
+/* 纸边外溢的淡墨，让矩形不那么硬 */
+@utility ink-bleed {
+  background: radial-gradient(
+    ellipse 62% 58% at 50% 50%,
+    oklch(0.25 0.015 60 / 0.28),
+    oklch(0.3 0.015 60 / 0.12) 55%,
+    transparent 74%
+  );
+  filter: blur(14px);
+}
+
 /* ── 场景演出 ── */
 
 @keyframes scene-drift {
@@ -150,6 +182,91 @@
   }
 }
 
+/* 题跋卡入场：像一轴纸被轻轻展开 */
+@keyframes ink-bloom {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 抉择时的墨环：从中心荡开一圈墨，不遮内容 */
+@keyframes ink-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.18);
+  }
+  16% {
+    opacity: 0.9;
+  }
+  68% {
+    opacity: 0.28;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+/* 出牌时局面条被撞一下 */
+@keyframes bar-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scaleY(1);
+    box-shadow: 0 0 0 0 oklch(0.78 0.1 82 / 0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(2.4);
+    box-shadow: 0 0 0 16px oklch(0.78 0.1 82 / 0);
+  }
+}
+
+/* 收束定局时整块纸面透出一层暖光 */
+@keyframes scroll-glow {
+  0% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 打出的牌飞向局面条 */
+@keyframes card-fly {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  35% {
+    opacity: 1;
+    transform: translate3d(0, -34px, 0) scale(1.04) rotate(-2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -190px, 0) scale(0.36) rotate(-8deg);
+  }
+}
+
+/* 抉择时三张牌依次发到桌上 */
+@keyframes card-deal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 30px, 0) rotate(-3deg) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
 @utility scene-drift {
   animation: scene-drift 26s ease-out forwards;
 }
@@ -170,12 +287,42 @@
   animation: seal-stamp 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
 }
 
+@utility animate-ink-bloom {
+  animation: ink-bloom 0.7s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@utility animate-ink-ring {
+  animation: ink-ring 0.95s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+@utility animate-bar-pulse {
+  animation: bar-pulse 0.7s ease-out forwards;
+}
+
+@utility animate-scroll-glow {
+  animation: scroll-glow 1.4s ease-out forwards;
+}
+
+@utility animate-card-fly {
+  animation: card-fly 0.46s cubic-bezier(0.3, 0.7, 0.3, 1) forwards;
+}
+
+@utility animate-card-deal {
+  animation: card-deal 0.42s cubic-bezier(0.2, 0.85, 0.3, 1.05) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scene-drift,
   .fog-sweep,
   .animate-float-up,
   .animate-impact-flash,
-  .animate-seal-stamp {
+  .animate-seal-stamp,
+  .animate-ink-bloom,
+  .animate-ink-ring,
+  .animate-bar-pulse,
+  .animate-scroll-glow,
+  .animate-card-fly,
+  .animate-card-deal {
     animation: none !important;
   }
 }

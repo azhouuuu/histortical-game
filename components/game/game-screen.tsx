@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Anchor, BookOpen, Check, ChevronRight, Sparkles, X } from 'lucide-react'
 import { GameHud } from './game-hud'
 import { CardFace } from './card-face'
+import { EventScroll } from './event-scroll'
 import { playSound } from '@/lib/audio'
 import {
   gradeBonusText,
@@ -134,6 +135,7 @@ export function GameScreen({
   const [selected, setSelected] = useState<Choice | null>(null)
   const [grade, setGrade] = useState<Grade>('中策')
   const [flash, setFlash] = useState(0)
+  const [inkBurst, setInkBurst] = useState(0)
   const [floaters, setFloaters] = useState<Floater[]>([])
   const seq = useRef(0)
 
@@ -183,6 +185,7 @@ export function GameScreen({
     setGrade(finalGrade)
     setPhase('choice')
     setFlash((n) => n + 1)
+    setInkBurst((n) => n + 1)
     playSound(finalGrade === '下策' ? 'loss' : 'gain', sound)
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate?.(finalGrade === '下策' ? [10, 40, 14] : 26)
@@ -213,6 +216,7 @@ export function GameScreen({
     setSelected(choice)
     setPhase('result')
     setFlash((n) => n + 1)
+    setInkBurst((n) => n + 1)
     onApply(finalEffects)
     onRecord(choice.isHistorical)
     pushFloaters(
@@ -245,6 +249,21 @@ export function GameScreen({
         />
       )}
 
+      {/* 定局 / 落子时荡开两圈水波 */}
+      {inkBurst > 0 && (
+        <span
+          key={`ink-${inkBurst}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden"
+        >
+          <span className="animate-ink-ring absolute size-[46vmax] rounded-full border-[7px] border-paper/22 blur-[5px]" />
+          <span
+            className="animate-ink-ring absolute size-[28vmax] rounded-full border-[4px] border-gold/20 blur-[4px]"
+            style={{ animationDelay: '70ms' }}
+          />
+        </span>
+      )}
+
       <div className="relative z-10 flex min-h-dvh flex-col">
         <GameHud
           character={character}
@@ -259,49 +278,26 @@ export function GameScreen({
 
         <main className="flex flex-1 flex-col px-3 pt-1 pb-6 sm:px-8 sm:pb-7">
           <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col">
-            {/* 事件标题 */}
-            <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tracking-[0.3em] text-gold/85">
-                <span>
-                  第 {eventIndex + 1} 则 · {event.type}
-                </span>
-                <span className="hidden h-px w-8 bg-gold/40 sm:block" aria-hidden="true" />
-                <span className="text-paper/60">{event.era}</span>
-              </div>
-              <div className="mt-1.5 flex items-end justify-between gap-4">
-                <h1
-                  className={cn(
-                    'font-display leading-none text-paper drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)] transition-all duration-500',
-                    phase === 'play' ? 'text-[2rem] sm:text-5xl' : 'text-[1.75rem] sm:text-4xl',
-                  )}
-                >
-                  {event.name}
-                </h1>
+            {/* 事件题跋 */}
+            <EventScroll
+              event={event}
+              eventIndex={eventIndex}
+              total={character.events.length}
+              compact={phase !== 'play'}
+            />
 
-              </div>
-              <p
-                className={cn(
-                  'mt-2.5 max-w-3xl text-[13px] leading-[1.8] text-paper/75 drop-shadow-[0_1px_8px_rgba(0,0,0,0.8)] sm:text-sm',
-                  phase === 'play' ? 'line-clamp-2' : 'line-clamp-2',
-                )}
-              >
-                {event.description}
-              </p>
-            </div>
-
-            <div className="flex flex-1 items-center px-1 sm:px-2" aria-hidden="true">
-              {phase === 'play' ? (
+            <div
+              className={cn('flex items-center px-1 sm:px-2', phase === 'play' ? 'flex-1' : 'h-4')}
+              aria-hidden="true"
+            >
+              {phase === 'play' && (
                 <span className="hidden items-center rounded-sm border border-gold/20 bg-ink/45 px-1.5 py-2.5 text-[10.5px] tracking-[0.4em] text-gold/80 backdrop-blur-sm [writing-mode:vertical-rl] sm:flex">
                   第{'一二三'[battle.turn - 1] ?? '一'}回合 · 推演局势
-                </span>
-              ) : (
-                <span className="hidden items-center rounded-sm border border-gold/20 bg-ink/45 px-1.5 py-2.5 text-[10.5px] tracking-[0.4em] text-gold/80 backdrop-blur-sm [writing-mode:vertical-rl] sm:flex">
-                  史笔既定 · 收束
                 </span>
               )}
             </div>
 
-            <div>
+            <div className={cn(phase !== 'play' && 'mt-auto pt-2')}>
               {phase === 'play' && (
                 <PlayStage
                   battle={battle}
@@ -353,7 +349,7 @@ export function GameScreen({
       <ul
         aria-live="polite"
         aria-label="局势与属性变化"
-        className="pointer-events-none absolute top-40 right-3 z-40 flex flex-col items-end gap-1.5 sm:top-44 sm:right-8"
+        className="pointer-events-none absolute top-40 right-4 z-40 flex flex-col items-end gap-1.5 sm:top-44 sm:right-10"
       >
         {floaters.map((f) => (
           <li
@@ -403,6 +399,33 @@ function PlayStage({
 }) {
   const barMax = goal + 6
   const lastTurn = battle.turn >= TOTAL_TURNS
+  const [pulse, setPulse] = useState(0)
+  const lastMomentum = useRef(battle.momentum)
+  const [flying, setFlying] = useState<{
+    card: PlayCard
+    rect: { left: number; top: number; width: number; height: number }
+  } | null>(null)
+  const flyTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  useEffect(() => {
+    if (battle.momentum === lastMomentum.current) return
+    lastMomentum.current = battle.momentum
+    setPulse((n) => n + 1)
+  }, [battle.momentum])
+
+  useEffect(() => () => clearTimeout(flyTimer.current), [])
+
+  /* 打出的牌先飞向局面条，再消失 —— 让「出牌」有出手的实感 */
+  const handlePlay = (card: PlayCard, el: HTMLElement) => {
+    const r = el.getBoundingClientRect()
+    setFlying({
+      card,
+      rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+    })
+    onPlay(card)
+    clearTimeout(flyTimer.current)
+    flyTimer.current = setTimeout(() => setFlying(null), 470)
+  }
 
   return (
     <div className="animate-in fade-in duration-500">
@@ -430,6 +453,13 @@ function PlayStage({
                 )}
                 style={{ width: `${Math.min(100, (battle.momentum / barMax) * 100)}%` }}
               />
+              {pulse > 0 && (
+                <span
+                  key={pulse}
+                  aria-hidden="true"
+                  className="animate-bar-pulse pointer-events-none absolute inset-0 rounded-full bg-gold/35"
+                />
+              )}
             </div>
             <span
               aria-hidden="true"
@@ -523,7 +553,7 @@ function PlayStage({
             <li key={card.id} className="shrink-0 snap-start">
               <button
                 type="button"
-                onClick={() => onPlay(card)}
+                onClick={(e) => handlePlay(card, e.currentTarget)}
                 disabled={!affordable}
                 aria-label={`${card.name}，消耗 ${card.cost} 心力，局势 +${card.momentum}。${card.text}`}
                 title={`${card.text}\n${card.lore}`}
@@ -551,6 +581,23 @@ function PlayStage({
           </li>
         )}
       </ul>
+
+      {flying && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none fixed z-50"
+          style={{
+            left: flying.rect.left,
+            top: flying.rect.top,
+            width: flying.rect.width,
+            height: flying.rect.height,
+          }}
+        >
+          <span className="animate-card-fly block h-full w-full">
+            <CardFace card={flying.card} />
+          </span>
+        </span>
+      )}
     </div>
   )
 }
@@ -559,8 +606,39 @@ function PlayStage({
 
 function Scene({ event, resolved }: { event: GameEvent; resolved: boolean }) {
   const scene = event.scene
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  /* 画面轻微跟随指针，让静态插图有纵深；触屏与减少动效时不动 */
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (window.matchMedia('(pointer: coarse)').matches) return
+
+    let raf = 0
+    const onMove = (e: PointerEvent) => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const x = e.clientX / window.innerWidth - 0.5
+        const y = e.clientY / window.innerHeight - 0.5
+        el.style.setProperty('--px', `${(x * -18).toFixed(2)}px`)
+        el.style.setProperty('--py', `${(y * -13).toFixed(2)}px`)
+      })
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      cancelAnimationFrame(raf)
+    }
+  }, [])
+
   return (
-    <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+    <div
+      ref={rootRef}
+      className="absolute -inset-5 overflow-hidden"
+      style={{ transform: 'translate3d(var(--px, 0px), var(--py, 0px), 0)' }}
+      aria-hidden="true"
+    >
       <div
         className={cn(
           'absolute inset-0 transition-opacity duration-[1400ms] ease-out',
@@ -640,11 +718,15 @@ function ChoiceDeck({
 
       <ul className="mt-2.5 grid gap-2 sm:grid-cols-3 sm:gap-2.5">
         {event.choices.map((choice, index) => (
-          <li key={choice.id} className="flex">
+          <li
+            key={choice.id}
+            className="animate-card-deal flex"
+            style={{ animationDelay: `${index * 90}ms` }}
+          >
             <button
               type="button"
               onClick={() => onChoose(choice)}
-              className="group relative flex w-full flex-col gap-1.5 rounded-sm border border-gold/25 bg-ink/60 p-3.5 text-left backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-gold hover:bg-ink/80 hover:shadow-[0_12px_30px_-12px_rgba(0,0,0,0.9)] focus-visible:-translate-y-1 focus-visible:border-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              className="group relative flex w-full flex-col gap-1.5 rounded-sm border border-gold/35 bg-ink/70 p-3.5 text-left backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-gold hover:bg-ink/80 hover:shadow-[0_12px_30px_-12px_rgba(0,0,0,0.9)] focus-visible:-translate-y-1 focus-visible:border-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
             >
               <span
                 aria-hidden="true"
@@ -654,11 +736,11 @@ function ChoiceDeck({
                 <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-gold/50 font-display text-sm leading-none text-gold transition-colors group-hover:border-gold group-hover:bg-gold group-hover:text-ink">
                   {'甲乙丙丁'[index]}
                 </span>
-                <span className="text-[14px] leading-snug font-semibold text-paper transition-colors group-hover:text-gold">
+                <span className="text-[15px] leading-snug font-semibold text-paper transition-colors group-hover:text-gold">
                   {choice.title}
                 </span>
               </span>
-              <span className="line-clamp-2 text-[11.5px] leading-relaxed text-paper/60">{choice.detail}</span>
+              <span className="line-clamp-2 text-[12px] leading-relaxed text-paper/65">{choice.detail}</span>
               <span className="mt-auto flex flex-wrap gap-1 pt-1">
                 {(Object.entries(choice.effects) as [ResourceKey, number][]).map(([key, delta]) => (
                   <span
