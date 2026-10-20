@@ -6,6 +6,7 @@ import { Anchor, BookOpen, Check, ChevronRight, Sparkles, X } from 'lucide-react
 import { GameHud } from './game-hud'
 import { CardFace } from './card-face'
 import { EventScroll } from './event-scroll'
+import { TurnEcho } from './turn-echo'
 import { playSound } from '@/lib/audio'
 import {
   gradeBonusText,
@@ -24,6 +25,7 @@ import {
   type ResourceState,
 } from '@/lib/game-data'
 import { domainToPath } from '@/lib/endings'
+import { composeEcho, type Beat } from '@/lib/narrative'
 import { cn } from '@/lib/utils'
 
 const TOTAL_TURNS = 3
@@ -36,6 +38,8 @@ export type EventResult = {
   goal: number
   played: PlayCard[]
   choice: Choice
+  /** 三回合的回响 —— 这一局的史册底稿 */
+  echoes: Beat[]
 }
 
 type GameScreenProps = {
@@ -67,12 +71,23 @@ type Battle = {
   energy: number
   turn: number
   momentum: number
+  /** 本回合已打出的牌，用来编译这一回合的回响 */
+  turnPlayed: PlayCard[]
 }
 
 function initBattle(deck: PlayCard[]): Battle {
   const pile = shuffle(deck)
   const hand = pile.splice(0, HAND_SIZE)
-  return { draw: pile, hand, discard: [], played: [], energy: ENERGY_PER_TURN, turn: 1, momentum: 0 }
+  return {
+    draw: pile,
+    hand,
+    discard: [],
+    played: [],
+    energy: ENERGY_PER_TURN,
+    turn: 1,
+    momentum: 0,
+    turnPlayed: [],
+  }
 }
 
 function drawCards(state: Battle, count: number): Battle {
@@ -132,7 +147,9 @@ export function GameScreen({
   const goal = goalOf(event.difficulty)
   const pressure = pressureOf(event.difficulty)
   const [battle, setBattle] = useState<Battle>(() => initBattle(deck))
-  const [phase, setPhase] = useState<'play' | 'choice' | 'result'>('play')
+  const [phase, setPhase] = useState<'play' | 'echo' | 'choice' | 'result'>('play')
+  const [echo, setEcho] = useState<Beat | null>(null)
+  const [echoes, setEchoes] = useState<Beat[]>([])
   const [selected, setSelected] = useState<Choice | null>(null)
   const [grade, setGrade] = useState<Grade>('中策')
   const [flash, setFlash] = useState(0)
@@ -165,6 +182,7 @@ export function GameScreen({
         hand: prev.hand.filter((c) => c.id !== card.id),
         discard: [...prev.discard, card],
         played: [...prev.played, card],
+        turnPlayed: [...prev.turnPlayed, card],
         energy: prev.energy - card.cost,
         momentum: prev.momentum + card.momentum,
       }
@@ -193,20 +211,41 @@ export function GameScreen({
     }
   }
 
+  /* 结束回合 → 先出「回响」，再进下一回合（或定局）。
+     回响是打牌与剧情之间的转换器：你打了什么牌，这一页就写什么。 */
   const endTurn = () => {
     if (phase !== 'play') return
+    const beat: Beat = {
+      ...composeEcho({
+        turn: battle.turn,
+        played: battle.turnPlayed,
+        momentum: battle.momentum,
+        goal,
+        resources,
+        previous: echoes,
+      }),
+      eventName: event.name,
+    }
+    setEcho(beat)
+    setEchoes((prev) => [...prev, beat])
+    setPhase('echo')
+    playSound('page', sound)
+  }
+
+  const leaveEcho = () => {
+    if (!echo) return
+    setEcho(null)
     if (battle.turn >= TOTAL_TURNS) {
       resolve(battle.momentum)
       return
     }
-    playSound('page', sound)
+    setPhase('play')
     setBattle((prev) => {
       const momentum = Math.max(0, prev.momentum - pressure)
-      const next = drawCards(
-        { ...prev, momentum, turn: prev.turn + 1, energy: ENERGY_PER_TURN },
+      return drawCards(
+        { ...prev, momentum, turn: prev.turn + 1, energy: ENERGY_PER_TURN, turnPlayed: [] },
         HAND_SIZE - prev.hand.length,
       )
-      return next
     })
     pushFloaters([{ label: '变局', delta: -pressure, accent: true }])
   }
@@ -263,6 +302,17 @@ export function GameScreen({
             style={{ animationDelay: '70ms' }}
           />
         </span>
+      )}
+
+      {/* 回合回响：三张牌落定之后，先看朝野如何反应 */}
+      {phase === 'echo' && echo && (
+        <TurnEcho
+          beat={echo}
+          goal={goal}
+          momentum={battle.momentum}
+          isLast={battle.turn >= TOTAL_TURNS}
+          onContinue={leaveEcho}
+        />
       )}
 
       <div className="relative z-10 flex min-h-dvh flex-col">
@@ -338,6 +388,7 @@ export function GameScreen({
                       goal,
                       played: battle.played,
                       choice: selected,
+                      echoes,
                     })
                   }
                 />

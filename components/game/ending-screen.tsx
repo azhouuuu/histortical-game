@@ -174,6 +174,68 @@ export function EndingScreen({
           </section>
         </div>
 
+        {/* 本纪：把每一回合的回响串起来 —— 结局不是一个分数，是一条走过来的路 */}
+        {run.chronicle.length > 0 && (
+          <section className="mt-4 rounded-sm border border-ink/12 bg-paper/60 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] tracking-[0.35em] text-ink/45">本 纪</p>
+              <p className="text-[10px] tracking-[0.15em] text-ink/30">
+                {run.chronicle.length} 回合 · 由你的出牌写成
+              </p>
+            </div>
+            <ol className="mt-3 space-y-3">
+              {run.chronicle.map((beat, i) => {
+                const prev = run.chronicle[i - 1]
+                const newEvent = beat.eventName && beat.eventName !== prev?.eventName
+                return (
+                  <li key={`${beat.eventName ?? ''}-${beat.turn}-${i}`}>
+                    {newEvent && (
+                      <p className="mb-1.5 border-l-2 border-primary/40 pl-2 font-display text-[12.5px] tracking-[0.14em] text-ink/70">
+                        {beat.eventName}
+                      </p>
+                    )}
+                    <div className="flex gap-2.5">
+                      <span
+                        className={cn(
+                          'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[2px] border text-[10px] tabular-nums',
+                          beat.tone > 0
+                            ? 'border-primary/45 bg-primary/[0.06] text-primary'
+                            : beat.tone < 0
+                              ? 'border-ink/35 bg-ink/[0.05] text-ink/60'
+                              : 'border-ink/20 bg-ink/[0.02] text-ink/40',
+                        )}
+                        title={beat.trait}
+                      >
+                        {beat.turn}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-ink/45">
+                          {beat.heading.replace(/\s/g, '')}
+                          <span
+                            className={cn(
+                              'ml-1.5 tracking-[0.1em]',
+                              beat.tone > 0
+                                ? 'text-primary/80'
+                                : beat.tone < 0
+                                  ? 'text-rust/70'
+                                  : 'text-ink/40',
+                            )}
+                          >
+                            {beat.tone > 0 ? '·记功' : beat.tone < 0 ? '×记过' : '－无咎'} {beat.trait}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-[1.75] text-ink/60">
+                          {beat.text}
+                        </p>
+                      </div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+        )}
+
         {/* 史实对照 */}
         <section className="mt-4 rounded-sm border border-gold/50 bg-paper/60 p-4 text-[12px] leading-[1.9] text-ink/70">
           <div className="flex items-center justify-between gap-3">

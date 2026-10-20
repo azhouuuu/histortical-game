@@ -1,4 +1,3 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Ma_Shan_Zheng, Noto_Serif_SC } from 'next/font/google'
 import './globals.css'
@@ -47,7 +46,6 @@ export default function RootLayout({
     <html lang="zh-CN" className={`${serif.variable} ${brush.variable}`}>
       <body className="antialiased">
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )

@@ -267,6 +267,41 @@
   }
 }
 
+/* 回合回响：信笺自下而上展开，像有人把这一页递到你面前 */
+@keyframes echo-unfold {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes echo-ink {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) rotate(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-2deg);
+  }
+}
+
+@utility animate-echo-unfold {
+  animation: echo-unfold 0.52s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@utility animate-echo-ink {
+  animation: echo-ink 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.28s both;
+}
+
 @utility scene-drift {
   animation: scene-drift 26s ease-out forwards;
 }
@@ -322,7 +357,9 @@
   .animate-bar-pulse,
   .animate-scroll-glow,
   .animate-card-fly,
-  .animate-card-deal {
+  .animate-card-deal,
+  .animate-echo-unfold,
+  .animate-echo-ink {
     animation: none !important;
   }
 }

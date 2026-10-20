@@ -1,5 +1,6 @@
 import type { CardDomain } from './cards'
 import type { ResourceKey, ResourceState } from './game-data'
+import { traitTone, type Beat, type TraitId } from './narrative'
 
 /* ── 结局判定 ──
    原来的问题是：出牌只把每局的「局势值」顶上去，局末归零；
@@ -49,6 +50,10 @@ export type RunStats = {
   historical: number
   /** 抉择总数 */
   choices: number
+  /** 每回合回响留下的印记 */
+  traits: Partial<Record<TraitId, number>>
+  /** 本纪：所有回合的回响，按序展开 */
+  chronicle: Beat[]
 }
 
 export const emptyRun = (): RunStats => ({
@@ -59,6 +64,8 @@ export const emptyRun = (): RunStats => ({
   paths: { 武功: 0, 富国: 0, 权术: 0, 文治: 0, 怀柔: 0 },
   historical: 0,
   choices: 0,
+  traits: {},
+  chronicle: [],
 })
 
 /** 每局结束后把这一局的账记进去 */
@@ -69,10 +76,21 @@ export function addEventToRun(
     goal: number
     domains: CardDomain[]
     isHistorical: boolean
+    /** 这一局的回响，用来累计印记与本纪 */
+    echoes?: Beat[]
   },
 ): RunStats {
   const paths = { ...run.paths }
   for (const domain of input.domains) paths[domainToPath[domain]] += 1
+
+  /* 回响里的印记逐局累积。它是「打牌 → 剧情 → 结局」这条链上
+     真正承重的东西：牌决定印记，印记决定结局的成色。 */
+  const echoes = input.echoes ?? []
+  const traits = { ...run.traits }
+  for (const beat of echoes) {
+    traits[beat.trait] = (traits[beat.trait] ?? 0) + 1
+  }
+
   return {
     events: run.events + 1,
     cardsPlayed: run.cardsPlayed + input.domains.length,
@@ -81,6 +99,8 @@ export function addEventToRun(
     paths,
     historical: run.historical + (input.isHistorical ? 1 : 0),
     choices: run.choices + 1,
+    traits,
+    chronicle: [...run.chronicle, ...echoes],
   }
 }
 
@@ -223,7 +243,19 @@ export function judgeEnding(
   run: RunStats,
   res: ResourceState,
 ): EndingVerdict {
-  const perf = run.perfGoalSum > 0 ? run.perfSum / run.perfGoalSum : 1
+  const rawPerf = run.perfGoalSum > 0 ? run.perfSum / run.perfGoalSum : 1
+
+  /* 印记给表现加减成：多一个助益印记 +2%，多一个损耗印记 −2%。
+     这样「打得险胜」和「赢得干净」会拉开差距，而不是只看数字。 */
+  let goodMarks = 0
+  let badMarks = 0
+  for (const [id, count] of Object.entries(run.traits) as [TraitId, number][]) {
+    const tone = traitTone(id)
+    if (tone > 0) goodMarks += count
+    else if (tone < 0) badMarks += count
+  }
+  const perf = Math.max(0, Math.min(1.25, rawPerf + (goodMarks - badMarks) * 0.02))
+
   const lowest = Math.min(...Object.values(res))
   const avg = (res.minxin + res.guoku + res.junli + res.weiwang) / 4
   const historicalRate = run.choices ? run.historical / run.choices : 0
@@ -288,6 +320,12 @@ export function judgeEnding(
         ? `全盘出牌 ${run.cardsPlayed} 张，「${mainPath}」占 ${Math.round(topShare * 100)}%，已成主路`
         : `全盘出牌 ${run.cardsPlayed} 张，诸路杂糅，无一路过半`,
   )
+  if (goodMarks || badMarks) {
+    reasons.push(
+      `回响留下助益印记 ${goodMarks} 个、损耗印记 ${badMarks} 个` +
+        (Math.abs(goodMarks - badMarks) >= 2 ? '，成败早有征兆' : ''),
+    )
+  }
   reasons.push(`与史相合 ${run.historical}/${run.choices} 则`)
 
   const meta = kindOf[id]

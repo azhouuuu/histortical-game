@@ -232,6 +232,7 @@ export function GameApp() {
           goal: result.goal,
           domains: result.played.map((c) => c.domain),
           isHistorical: result.choice.isHistorical,
+          echoes: result.echoes,
         }),
       )
     }
