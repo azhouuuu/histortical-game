@@ -5,6 +5,7 @@ import { MainMenu } from './main-menu'
 import { DynastySelect } from './dynasty-select'
 import { CharacterSelect } from './character-select'
 import { EventSelect } from './event-select'
+import { EventIntro } from './event-intro'
 import { GameScreen, type EventResult } from './game-screen'
 import { EndingScreen } from './ending-screen'
 import { CardCodex } from './card-codex'
@@ -67,6 +68,8 @@ export function GameApp() {
   const [dynastyId, setDynastyId] = useState('tang')
   const [character, setCharacter] = useState<Character | null>(null)
   const [eventIndex, setEventIndex] = useState(0)
+  /** 非空时先播这一则的开场过场，播完再进牌局 */
+  const [introFor, setIntroFor] = useState<number | null>(null)
   const [highlight, setHighlight] = useState<number | null>(null)
   const [resources, setResources] = useState<ResourceState>(initialResources)
   /** 一条人物线上的累计账：出牌表现、施政倾向、史实契合 */
@@ -189,7 +192,7 @@ export function GameApp() {
     playSound('page', sound)
     setHighlight(null)
     setEventIndex(index)
-    setView('game')
+    setIntroFor(index)
   }
 
   const handleLockedEvent = (event: GameEvent) => {
@@ -425,6 +428,21 @@ export function GameApp() {
           onEnding={() => {
             playSound('page', sound)
             setView('ending')
+          }}
+        />
+      )}
+
+      {introFor !== null && character && (
+        <EventIntro
+          key={`${character.id}-${introFor}`}
+          character={character}
+          event={character.events[introFor] ?? character.events[0]}
+          eventIndex={introFor}
+          total={character.events.length}
+          sound={sound}
+          onDone={() => {
+            setIntroFor(null)
+            setView('game')
           }}
         />
       )}
