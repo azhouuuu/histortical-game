@@ -128,6 +128,17 @@
   }
 }
 
+/* 轮播换画：底景自暗处淡入（只写 from，终值取元素自身的透明度） */
+@keyframes scene-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility animate-scene-fade {
+  animation: scene-fade 0.7s ease-out both;
+}
+
 @keyframes fog-sweep {
   from {
     transform: translate3d(-8%, 0, 0);

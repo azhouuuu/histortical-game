@@ -1,7 +1,18 @@
 'use client'
 
 import Image from 'next/image'
-import { ArrowLeft, ArrowRight, BookOpen, Check, Home, Lock, Play } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Home,
+  Lock,
+  Play,
+} from 'lucide-react'
 import {
   isEventUnlocked,
   nextEventIndex,
@@ -31,6 +42,7 @@ type EventSelectProps = {
   onEnding: () => void
 }
 
+const ORDINAL = ['壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖']
 const yearLabel = (year: number) => (year < 0 ? `前 ${-year}` : String(year))
 
 export function EventSelect({
@@ -51,272 +63,538 @@ export function EventSelect({
   const total = character.events.length
   const done = completed.length
   const current = nextEventIndex(character, completed)
-  /* 已经打过的牌把施政推向了哪一路 */
+
+  /* 轮播位置：默认停在「当前该演的一则」 */
+  const currentPos = Math.max(
+    0,
+    items.findIndex(({ index }) => index === current),
+  )
+  const [active, setActive] = useState(currentPos)
+
+  useEffect(() => {
+    if (current !== null) setActive(Math.max(0, items.findIndex(({ index }) => index === current)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current])
+
+  const last = items.length - 1
+  const go = useCallback(
+    (delta: number) => setActive((a) => Math.min(last, Math.max(0, a + delta))),
+    [last],
+  )
+
+  const openAt = useCallback(
+    (pos: number) => {
+      const target = items[pos]
+      if (!target) return
+      if (isEventUnlocked(target.index, completed)) onOpen(target.index)
+      else onLocked(target.event)
+    },
+    [items, completed, onOpen, onLocked],
+  )
+
+  /* 键盘：← → 翻页，Enter 进入 */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') go(-1)
+      else if (e.key === 'ArrowRight') go(1)
+      else if (e.key === 'Enter') openAt(active)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [go, openAt, active])
+
   const mainPath = (Object.entries(run.paths) as [PathKey, number][]).reduce(
     (best, cur) => (cur[1] > best[1] ? cur : best),
     ['文治', 0] as [PathKey, number],
   )
 
+  const activeEvent = items[active]?.event
+  const activeUnlocked = items[active] ? isEventUnlocked(items[active].index, completed) : false
+  const activeDone = items[active] ? completed.includes(items[active].index) : false
+
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-paper text-ink">
-      <div aria-hidden="true" className="paper-texture absolute inset-0" />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,oklch(0.97_0.02_80)_0%,oklch(0.9_0.03_80)_55%,oklch(0.85_0.035_78)_100%)]"
-      />
+    <main className="relative flex min-h-dvh flex-col overflow-hidden bg-ink text-paper">
+      {/* ── 底景：随当前事件换画 ── */}
+      <div aria-hidden="true" className="absolute inset-0">
+        {activeEvent && (
+          <Image
+            key={activeEvent.id}
+            src={activeEvent.scene.image}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            style={{
+              filter: `${activeEvent.scene.filter} brightness(1.25)`,
+              objectPosition: activeEvent.scene.position,
+            }}
+            className="animate-scene-fade scale-110 object-cover opacity-50 blur-[6px]"
+          />
+        )}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_76%_62%_at_50%_38%,oklch(0.12_0.012_50/0.55)_0%,oklch(0.06_0.008_50/0.96)_78%)]" />
+        <div className="absolute inset-0 opacity-[0.06] [background-image:repeating-linear-gradient(92deg,oklch(0.9_0.02_80/0.5)_0_1px,transparent_1px_5px)]" />
+      </div>
 
-      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 py-5 sm:px-8 sm:py-7">
-        <header className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="group flex items-center gap-1.5 text-sm text-ink/60 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-          >
-            <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
-            重择人物
-          </button>
-          <p className="text-[11px] tracking-[0.4em] text-ink/45">第 三 步 · 择 事</p>
-          <button
-            type="button"
-            onClick={onMenu}
-            className="group flex items-center gap-1.5 text-sm text-ink/60 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-          >
-            <Home className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">主界面</span>
-          </button>
-        </header>
+      {/* 画面右侧的巨大年份水印 */}
+      {activeEvent && (
+        <span
+          key={`y-${activeEvent.id}`}
+          aria-hidden="true"
+          className="animate-scene-fade pointer-events-none absolute top-1/2 right-2 z-0 hidden -translate-y-1/2 font-display text-[7.5rem] leading-none text-paper/[0.045] tabular-nums select-none md:block lg:text-[10rem]"
+        >
+          {yearLabel(activeEvent.year)}
+        </span>
+      )}
 
-        {/* 人物条 */}
-        <section className="mt-5 flex items-center gap-3.5 border-b border-ink/10 pb-4">
-          <span className="relative size-14 shrink-0 overflow-hidden rounded-sm ring-1 ring-gold/60">
-            {character.portrait ? (
-              <Image src={character.portrait} alt="" fill sizes="56px" className="object-cover object-top" />
-            ) : (
-              <span className="flex size-full items-center justify-center bg-ink font-display text-2xl text-paper/70">
-                {character.seal}
-              </span>
-            )}
-          </span>
+      {/* ── 顶栏 ── */}
+      <header className="relative z-20 mx-auto flex w-full max-w-[1240px] items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="group flex items-center gap-1.5 text-[13px] text-paper/55 transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
+        >
+          <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+          重择人物
+        </button>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <h1 className="font-display text-2xl leading-none">{character.name}</h1>
-              <span className="text-[11px] tracking-widest text-ink/50">{character.title}</span>
-              <span className="rounded-[2px] border border-ink/15 px-1.5 py-px text-[10px] text-ink/45">
-                {dynasty.fullName} · {character.className}
-              </span>
-            </div>
-            <div className="mt-2 flex items-center gap-2.5">
-              <span className="relative h-1 w-28 overflow-hidden rounded-full bg-ink/10">
-                <span
-                  className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-700"
-                  style={{ width: `${(done / total) * 100}%` }}
-                />
-              </span>
-              <span className="text-[11px] tracking-widest text-ink/55 tabular-nums">
-                {done} / {total} 则
-              </span>
-              {accuracy > 0 && (
-                <span className="text-[11px] tracking-widest text-primary">合史 {accuracy}%</span>
-              )}
-            </div>
+        <div className="flex items-center gap-3">
+          <span className="h-px w-8 bg-gold/30" aria-hidden="true" />
+          <p className="text-[10px] tracking-[0.45em] text-gold/70">第 三 步 · 择 事</p>
+          <span className="h-px w-8 bg-gold/30" aria-hidden="true" />
+        </div>
+
+        <button
+          type="button"
+          onClick={onMenu}
+          className="group flex items-center gap-1.5 text-[13px] text-paper/55 transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
+        >
+          <Home className="size-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">主界面</span>
+        </button>
+      </header>
+
+      {/* ── 人物条 ── */}
+      <section className="relative z-20 mx-auto mt-3 flex w-full max-w-[1240px] items-center gap-3 px-4 sm:mt-4 sm:px-8">
+        <span className="relative size-11 shrink-0 overflow-hidden border border-gold/40 sm:size-12">
+          {character.portrait ? (
+            <Image src={character.portrait} alt="" fill sizes="48px" className="object-cover object-[50%_10%]" />
+          ) : (
+            <span className="flex size-full items-center justify-center bg-ink/80 font-display text-xl text-gold/70">
+              {character.seal}
+            </span>
+          )}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <h1 className="font-display text-xl leading-none text-paper/92">{character.name}</h1>
+            <span className="text-[10px] tracking-[0.18em] text-paper/45">{character.title}</span>
+            <span className="rounded-[1px] border border-paper/15 px-1.5 py-px text-[9px] tracking-widest text-paper/40">
+              {dynasty.fullName} · {character.className}
+            </span>
           </div>
-        </section>
+          <div className="mt-1.5 flex items-center gap-2.5">
+            <span className="relative h-[2px] w-24 overflow-hidden bg-paper/15">
+              <span
+                className="absolute inset-y-0 left-0 bg-gold/85 transition-[width] duration-700"
+                style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+              />
+            </span>
+            <span className="text-[10px] tracking-[0.18em] text-paper/50 tabular-nums">
+              {done} / {total} 则
+            </span>
+            {accuracy > 0 && (
+              <span className="text-[10px] tracking-[0.18em] text-gold/80">合史 {accuracy}%</span>
+            )}
+          </div>
+        </div>
 
-        <ul aria-label="国势" className="mt-3.5 flex flex-wrap gap-1.5">
+        {/* 国势 */}
+        <ul aria-label="国势" className="hidden shrink-0 items-center gap-3 sm:flex">
           {resourcesMeta.map((r) => (
-            <li
-              key={r.key}
-              className="flex items-baseline gap-1.5 rounded-[2px] border border-ink/12 bg-paper/70 px-2.5 py-1 text-[11px]"
-            >
-              <span className="tracking-widest text-ink/50">{r.label}</span>
-              <span className="font-display text-sm text-ink tabular-nums">{resources[r.key]}</span>
+            <li key={r.key} className="flex flex-col items-center gap-0.5">
+              <span className="text-[9px] tracking-[0.2em] text-paper/40">{r.label}</span>
+              <span className="font-display text-sm leading-none text-paper/85 tabular-nums">
+                {resources[r.key]}
+              </span>
             </li>
           ))}
-          <li className="ml-auto self-center text-[10px] tracking-widest text-ink/40">
-            {mainPath[1] > 0 ? (
-              <>
-                已出 {run.cardsPlayed} 牌 · 施政偏「<span className="text-primary">{mainPath[0]}</span>」
-              </>
-            ) : (
-              '依史事先后排列'
-            )}
-          </li>
         </ul>
+      </section>
 
-        {/* 时间轴 */}
-        <ol className="relative mt-5 pb-1 sm:my-auto">
+      {/* 出牌倾向 */}
+      <p className="relative z-20 mx-auto mt-2 flex w-full max-w-[1240px] items-center gap-2 px-4 text-[10px] tracking-[0.2em] text-paper/35 sm:px-8">
+        <span className="h-px w-4 bg-paper/20" aria-hidden="true" />
+        {mainPath[1] > 0 ? (
+          <>
+            已出 {run.cardsPlayed} 牌 · 施政偏「<span className="text-gold/80">{mainPath[0]}</span>」
+          </>
+        ) : (
+          '依史事先后排列 · 左右翻卷'
+        )}
+      </p>
+
+      {/* ── 轮播 ── */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1240px] min-h-0 flex-1 items-center px-4 py-3 sm:px-8">
+        <div className="relative flex h-full w-full items-center justify-center">
+          {/* 聚光：把当前这一卷从暗场里托出来 */}
           <span
             aria-hidden="true"
-            className="absolute top-9 bottom-14 left-[9px] w-px bg-[linear-gradient(to_bottom,oklch(0.5_0.15_30/0.35),oklch(0.2_0.01_50/0.12))]"
+            className="pointer-events-none absolute inset-0 [background:radial-gradient(ellipse_42%_58%_at_50%_48%,oklch(0.76_0.09_80/0.085)_0%,transparent_72%)]"
           />
-          {items.map(({ event, index }) => {
-            const unlocked = isEventUnlocked(index, completed)
-            const isDone = completed.includes(index)
+          {items.map(({ event, index }, pos) => {
+            const offset = pos - active
+            const abs = Math.abs(offset)
             return (
-              <li key={event.id} className="relative pl-7">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'absolute top-[34px] left-[4px] size-[11px] rotate-45 border transition-colors',
-                    isDone
-                      ? 'border-primary bg-primary'
-                      : unlocked
-                        ? 'border-primary bg-paper'
-                        : 'border-ink/25 bg-paper/60',
-                  )}
-                />
-                <EventRow
-                  event={event}
-                  index={index}
-                  done={isDone}
-                  unlocked={unlocked}
-                  isCurrent={current === index}
-                  justUnlocked={highlight === index}
-                  prevName={index > 0 ? character.events[index - 1].name : ''}
-                  onOpen={() => (unlocked ? onOpen(index) : onLocked(event))}
-                />
-              </li>
+              <EventCard
+                key={event.id}
+                event={event}
+                ordinal={ORDINAL[pos] ?? String(pos + 1)}
+                offset={offset}
+                done={completed.includes(index)}
+                unlocked={isEventUnlocked(index, completed)}
+                isCurrent={current === index}
+                justUnlocked={highlight === index}
+                prevName={index > 0 ? character.events[index - 1].name : ''}
+                onClick={() => (abs === 0 ? openAt(pos) : setActive(pos))}
+              />
             )
           })}
-        </ol>
 
-        <div className="mt-auto flex flex-col items-center gap-2.5 pb-2">
-          {done >= total && (
+          {/* 左右箭头 */}
+          <CarouselArrow dir="prev" disabled={active === 0} onClick={() => go(-1)} />
+          <CarouselArrow dir="next" disabled={active === last} onClick={() => go(1)} />
+        </div>
+      </div>
+
+      {/* ── 卷签条 ── */}
+      <nav
+        aria-label="事件卷次"
+        className="relative z-20 mx-auto flex w-full max-w-[1240px] items-stretch gap-1.5 px-4 sm:px-8"
+      >
+        {items.map(({ event, index }, pos) => {
+          const isActive = pos === active
+          const isDone = completed.includes(index)
+          const unlocked = isEventUnlocked(index, completed)
+          return (
+            <button
+              key={event.id}
+              type="button"
+              onClick={() => setActive(pos)}
+              aria-current={isActive ? 'step' : undefined}
+              className={cn(
+                'group relative flex flex-1 items-center gap-2 border-t px-2 pt-2 pb-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
+                isActive ? 'border-t-gold/80' : 'border-t-paper/12 hover:border-t-paper/35',
+              )}
+            >
+              <span
+                className={cn(
+                  'font-display text-[13px] leading-none transition-colors',
+                  isActive ? 'text-gold' : isDone ? 'text-paper/55' : unlocked ? 'text-paper/45' : 'text-paper/25',
+                )}
+              >
+                {ORDINAL[pos] ?? pos + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span
+                  className={cn(
+                    'block truncate text-[10px] tracking-[0.14em] transition-colors',
+                    isActive ? 'text-paper/85' : 'text-paper/40',
+                  )}
+                >
+                  {event.name}
+                </span>
+                <span className="hidden text-[9px] whitespace-nowrap text-paper/28 tabular-nums sm:block">
+                  {yearLabel(event.year)}
+                </span>
+              </span>
+              {isDone ? (
+                <Check className="hidden size-3 shrink-0 text-gold/70 sm:block" aria-hidden="true" />
+              ) : !unlocked ? (
+                <Lock className="hidden size-2.5 shrink-0 text-paper/25 sm:block" aria-hidden="true" />
+              ) : (
+                isActive && <span className="size-1.5 shrink-0 rounded-full bg-gold" aria-hidden="true" />
+              )}
+            </button>
+          )
+        })}
+      </nav>
+
+      {/* ── 底栏操作 ── */}
+      <div className="relative z-20 mx-auto mt-2 flex w-full max-w-[1240px] items-center justify-between gap-3 px-4 pb-4 sm:px-8 sm:pb-5">
+        {/* 手机端的翻页 */}
+        <div className="flex items-center gap-1.5 sm:hidden">
+          <MiniArrow dir="prev" disabled={active === 0} onClick={() => go(-1)} />
+          <span className="text-[10px] tracking-[0.2em] text-paper/35 tabular-nums">
+            {active + 1} / {items.length}
+          </span>
+          <MiniArrow dir="next" disabled={active === last} onClick={() => go(1)} />
+        </div>
+
+        <p className="hidden text-[10px] tracking-[0.22em] text-paper/35 sm:block">
+          ← → 翻卷 · Enter 演绎 · 历史锚点不因重玩而改写
+        </p>
+
+        <div className="flex items-center gap-2">
+          {done >= total ? (
             <button
               type="button"
               onClick={onEnding}
-              className="group flex items-center gap-2 rounded-sm border border-primary bg-primary px-4 py-2 text-[12.5px] tracking-[0.2em] text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              className="group flex items-center gap-2 border border-gold/60 bg-gold/12 px-4 py-2 text-[11px] tracking-[0.24em] text-gold transition-colors hover:bg-gold hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
             >
-              <BookOpen className="size-4" aria-hidden="true" />
+              <BookOpen className="size-3.5" aria-hidden="true" />
               查看史评结局
             </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAt(active)}
+              className={cn(
+                'group flex items-center gap-2 border px-5 py-2 text-[11px] tracking-[0.24em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
+                activeUnlocked
+                  ? 'border-primary bg-primary text-primary-foreground hover:brightness-110'
+                  : 'border-paper/15 text-paper/35 hover:border-paper/30',
+              )}
+            >
+              {activeUnlocked ? (
+                <>
+                  <Play className="size-3.5" aria-hidden="true" />
+                  {activeDone ? '重 演 此 则' : '演 绎 此 则'}
+                </>
+              ) : (
+                <>
+                  <Lock className="size-3.5" aria-hidden="true" />
+                  尚 未 解 锁
+                </>
+              )}
+            </button>
           )}
-          <p className="text-center text-[11px] tracking-widest text-ink/35">
-            每一则事件可重玩 · 历史锚点的结局不会改变
-          </p>
         </div>
       </div>
     </main>
   )
 }
 
-function EventRow({
+/* ── 一张事件卡 ── */
+
+function EventCard({
   event,
-  index,
+  ordinal,
+  offset,
   done,
   unlocked,
   isCurrent,
   justUnlocked,
   prevName,
-  onOpen,
+  onClick,
 }: {
   event: GameEvent
-  index: number
+  ordinal: string
+  offset: number
   done: boolean
   unlocked: boolean
   isCurrent: boolean
   justUnlocked: boolean
   prevName: string
-  onOpen: () => void
+  onClick: () => void
 }) {
+  const abs = Math.abs(offset)
+  const centered = abs === 0
+  const visible = abs <= 2
+
   return (
     <button
       type="button"
-      onClick={onOpen}
-      aria-disabled={!unlocked}
+      onClick={onClick}
+      aria-label={`${event.name} · ${yearLabel(event.year)}${unlocked ? '' : ' · 未解锁'}`}
+      aria-hidden={!visible}
+      tabIndex={centered ? 0 : -1}
+      style={{
+        transform: `translateX(${offset * 104}%) scale(${1 - Math.min(abs, 2) * 0.075})`,
+        opacity: visible ? 1 - Math.min(abs, 2) * 0.55 : 0,
+        zIndex: 20 - abs,
+        pointerEvents: visible && abs <= 1 ? 'auto' : 'none',
+      }}
       className={cn(
-        'group relative my-1.5 flex w-full items-stretch gap-3 overflow-hidden rounded-sm border p-2.5 text-left transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-        !unlocked
-          ? 'cursor-not-allowed border-dashed border-ink/15 bg-ink/[0.025]'
-          : done
-            ? 'border-ink/15 bg-paper/70 hover:-translate-y-0.5 hover:border-gold hover:bg-paper hover:shadow-lg hover:shadow-ink/10'
-            : 'border-primary/45 bg-paper/90 shadow-[0_2px_18px_-10px_oklch(0.5_0.15_30/0.6)] hover:-translate-y-0.5 hover:border-primary hover:shadow-lg hover:shadow-ink/10',
-        justUnlocked && 'animate-in fade-in slide-in-from-bottom-2 ring-2 ring-gold/45',
+        'group absolute h-[clamp(300px,50vh,452px)] w-[min(88vw,620px)] overflow-hidden border text-left transition-[transform,opacity,box-shadow] duration-[620ms] ease-[cubic-bezier(.22,.9,.3,1)] will-change-transform',
+        centered
+          ? 'border-gold/45 shadow-[0_34px_90px_-32px_oklch(0_0_0/1)]'
+          : 'border-paper/10 shadow-none',
+        justUnlocked && 'ring-2 ring-gold/50',
+        !unlocked && 'cursor-not-allowed',
       )}
     >
-      <div className="relative h-[68px] w-20 shrink-0 overflow-hidden rounded-[2px] bg-ink sm:h-[78px] sm:w-28">
-        <Image
-          src={event.scene.image}
-          alt=""
-          fill
-          sizes="96px"
-          style={{ filter: event.scene.filter, objectPosition: event.scene.position }}
-          className={cn('scale-110 object-cover', !unlocked && 'grayscale')}
-        />
-        <div
+      {/* 场景图 */}
+      <Image
+        src={event.scene.image}
+        alt=""
+        fill
+        sizes="(max-width: 640px) 88vw, 620px"
+        style={{
+          filter: unlocked
+            ? `${event.scene.filter} brightness(1.28) saturate(1.05)`
+            : `${event.scene.filter} grayscale(0.55) brightness(1.6)`,
+          objectPosition: event.scene.position,
+        }}
+        className="object-cover"
+      />
+
+      {/* 压暗：上轻下重，托住标题 */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 bg-[linear-gradient(to_top,oklch(0.07_0.006_50/0.97)_0%,oklch(0.08_0.008_50/0.8)_24%,oklch(0.09_0.01_50/0.12)_56%,oklch(0.09_0.01_50/0.4)_100%)]"
+      />
+      {/* 悬停时的一线暖光 */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 opacity-0 transition-opacity duration-500 [background:radial-gradient(ellipse_70%_50%_at_50%_18%,oklch(0.8_0.09_78/0.13),transparent_72%)] group-hover:opacity-100"
+      />
+      {/* 内框 */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-2 border transition-colors duration-500',
+          centered ? 'border-gold/25' : 'border-paper/8',
+        )}
+      />
+
+      {/* 未居中的两扇统一压暗，避免亮画面的旁卡抢走视线 */}
+      {!centered && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 bg-ink/50" />
+      )}
+
+      {/* 未解锁：一枚「封」印 */}
+      {!unlocked && (
+        <span
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_top,oklch(0.18_0.012_50/0.72),transparent_62%)]"
-        />
-        <span className="absolute bottom-1 left-1.5 font-display text-sm text-paper/85">
-          {'壹贰叁肆伍陆'[index]}
+          className="pointer-events-none absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 -rotate-6 items-center justify-center border-2 border-[oklch(0.55_0.16_28)]/70 bg-[oklch(0.16_0.02_45)]/20 font-display text-2xl text-[oklch(0.62_0.17_28)]/80 backdrop-blur-[1px]"
+        >
+          封
         </span>
-        <span className="absolute top-1 right-1 rounded-[2px] bg-ink/75 px-1 py-px font-display text-[10px] text-gold/90 tabular-nums">
-          {yearLabel(event.year)}
+      )}
+
+      {/* 左上：卷次 + 类型 */}
+      <div className="absolute top-4 left-4 flex items-center gap-2.5 sm:top-5 sm:left-5">
+        <span className="font-display text-lg leading-none text-gold/85">{ordinal}</span>
+        <span className="h-3 w-px bg-paper/25" aria-hidden="true" />
+        <span
+          className={cn(
+            'px-1.5 py-0.5 text-[9px] tracking-[0.2em]',
+            !unlocked
+              ? 'border border-paper/20 text-paper/35'
+              : event.type === 'Boss'
+                ? 'bg-primary text-primary-foreground'
+                : event.type === '精英'
+                  ? 'border border-gold/60 text-gold'
+                  : 'border border-paper/25 text-paper/60',
+          )}
+        >
+          {event.type}
         </span>
-        {!unlocked && (
-          <span className="absolute inset-0 flex items-center justify-center bg-ink/55 backdrop-blur-[1px]">
-            <Lock className="size-4 text-paper/60" aria-hidden="true" />
-          </span>
+        {isCurrent && unlocked && !done && (
+          <span className="bg-gold px-1.5 py-0.5 text-[9px] tracking-[0.2em] text-ink">当前</span>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-        <div className="flex items-center gap-2">
-          <h2 className={cn('truncate text-[15px] font-semibold', unlocked ? 'text-ink' : 'text-ink/45')}>
-            {event.name}
-          </h2>
-          <span
-            className={cn(
-              'shrink-0 rounded-[2px] px-1.5 py-0.5 text-[10px] tracking-widest',
-              !unlocked
-                ? 'border border-ink/15 text-ink/30'
-                : event.type === 'Boss'
-                  ? 'bg-primary text-primary-foreground'
-                  : event.type === '精英'
-                    ? 'border border-gold/70 text-gold'
-                    : 'border border-ink/20 text-ink/50',
-            )}
-          >
-            {event.type}
-          </span>
-          {isCurrent && unlocked && (
-            <span className="shrink-0 rounded-[2px] bg-ink px-1.5 py-0.5 text-[10px] tracking-widest text-gold">
-              当前
+      {/* 右上：年份 + 难度 */}
+      <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5 sm:top-5 sm:right-5">
+        <span className="font-display text-sm text-paper/70 tabular-nums">{yearLabel(event.year)}</span>
+        <DifficultyDots level={event.difficulty} muted={!unlocked} />
+      </div>
+
+      {/* 底部题记 */}
+      <div className="absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5">
+        <p className="text-[9.5px] tracking-[0.28em] text-gold/70">{event.era}</p>
+        <h2 className="mt-1.5 font-display text-[26px] leading-tight text-paper/95 sm:text-[30px]">
+          {event.name}
+        </h2>
+        <p
+          className={cn(
+            'mt-2 line-clamp-2 text-[11px] leading-relaxed sm:text-xs',
+            unlocked ? 'text-paper/60' : 'text-paper/35',
+          )}
+        >
+          {unlocked ? event.description : `承「${prevName}」之后方可展卷`}
+        </p>
+
+        <div className="mt-3 flex items-center gap-2 border-t border-paper/12 pt-2.5">
+          {done ? (
+            <span className="flex items-center gap-1.5 text-[10px] tracking-[0.2em] text-gold">
+              <Check className="size-3" aria-hidden="true" /> 已收录 · 可重演
+            </span>
+          ) : unlocked ? (
+            <span className="flex items-center gap-1.5 text-[10px] tracking-[0.2em] text-paper/70">
+              <Play className="size-2.5" aria-hidden="true" />
+              展卷入戏
+              <ArrowRight
+                className="size-3 transition-transform duration-300 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-[10px] tracking-[0.2em] text-paper/35">
+              <Lock className="size-2.5" aria-hidden="true" /> 尚未解锁
             </span>
           )}
         </div>
-        <p className="truncate text-[11px] text-ink/50 tabular-nums">{event.era}</p>
-        <p
-          className={cn(
-            'line-clamp-2 text-[11px] leading-relaxed',
-            unlocked ? 'text-ink/65' : 'text-ink/30',
-          )}
-        >
-          {unlocked ? event.description : `完成「${prevName}」后解锁`}
-        </p>
       </div>
+    </button>
+  )
+}
 
-      <div className="flex shrink-0 flex-col items-end justify-between py-0.5">
-        <DifficultyDots level={event.difficulty} muted={!unlocked} />
-        {done ? (
-          <span className="flex items-center gap-1 text-[10px] tracking-widest text-gold">
-            <Check className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">已收录</span>
-          </span>
-        ) : unlocked ? (
-          <span className="flex items-center gap-1 text-[10px] tracking-widest text-primary">
-            <Play className="size-3 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">演绎</span>
-            <ArrowRight className="size-3 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-          </span>
-        ) : (
-          <span className="flex items-center gap-1 text-[10px] tracking-widest text-ink/35">
-            <Lock className="size-3 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">锁定</span>
-          </span>
-        )}
-      </div>
+/* ── 控件 ── */
+
+function CarouselArrow({
+  dir,
+  disabled,
+  onClick,
+}: {
+  dir: 'prev' | 'next'
+  disabled: boolean
+  onClick: () => void
+}) {
+  const Icon = dir === 'prev' ? ChevronLeft : ChevronRight
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={dir === 'prev' ? '上一则' : '下一则'}
+      className={cn(
+        'absolute top-1/2 z-30 hidden size-11 -translate-y-1/2 items-center justify-center rounded-full border transition-all duration-300 sm:flex',
+        dir === 'prev' ? 'left-0 lg:-left-2' : 'right-0 lg:-right-2',
+        disabled
+          ? 'cursor-default border-paper/10 text-paper/15'
+          : 'border-gold/40 text-gold/80 hover:bg-gold hover:text-ink hover:shadow-[0_0_24px_oklch(0.74_0.09_80/0.35)]',
+      )}
+    >
+      <Icon className="size-5" aria-hidden="true" />
+    </button>
+  )
+}
+
+function MiniArrow({
+  dir,
+  disabled,
+  onClick,
+}: {
+  dir: 'prev' | 'next'
+  disabled: boolean
+  onClick: () => void
+}) {
+  const Icon = dir === 'prev' ? ChevronLeft : ChevronRight
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={dir === 'prev' ? '上一则' : '下一则'}
+      className={cn(
+        'flex size-8 items-center justify-center border transition-colors',
+        disabled ? 'border-paper/10 text-paper/15' : 'border-gold/40 text-gold/80 active:bg-gold/20',
+      )}
+    >
+      <Icon className="size-4" aria-hidden="true" />
     </button>
   )
 }
@@ -328,7 +606,10 @@ function DifficultyDots({ level, muted }: { level: 1 | 2 | 3; muted?: boolean })
         <span
           key={i}
           aria-hidden="true"
-          className={cn('size-1.5 rotate-45', i <= level ? (muted ? 'bg-ink/15' : 'bg-primary/80') : 'bg-ink/12')}
+          className={cn(
+            'size-1.5 rotate-45 transition-colors',
+            i <= level ? (muted ? 'bg-paper/20' : 'bg-gold/80') : 'bg-paper/15',
+          )}
         />
       ))}
     </span>
