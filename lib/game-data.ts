@@ -365,6 +365,7 @@ export const characters: Character[] = [
     era: '建元 — 后元',
     lifespan: '前 156 — 前 87',
     seal: '刘',
+    portrait: '/images/characters/wudi.jpg',
     tagline: '以一代人之力，把汉家推到极盛，也推到极疲。',
     difficulty: '挑战',
     events: [
@@ -520,6 +521,7 @@ export const characters: Character[] = [
     era: '元光 — 元封',
     lifespan: '? — 前 106',
     seal: '卫',
+    portrait: '/images/characters/weiqing.jpg',
     tagline: '骑奴出身，七战七捷，从不居功。',
     difficulty: '进阶',
     events: [
@@ -628,6 +630,7 @@ export const characters: Character[] = [
     era: '元封 — 太始',
     lifespan: '前 145 — 前 86',
     seal: '司',
+    portrait: '/images/characters/simaqian.jpg',
     tagline: '忍辱三十年，只为把话说完整。',
     difficulty: '进阶',
     events: [
@@ -738,7 +741,7 @@ export const characters: Character[] = [
     era: '隋末 · 唐初',
     lifespan: '598 — 649',
     seal: '李',
-    portrait: '/images/taizong.png',
+    portrait: '/images/characters/taizong.jpg',
     tagline: '刀锋与史笔之间，走出一条贞观之路。',
     difficulty: '入门',
     events: [
@@ -894,6 +897,7 @@ export const characters: Character[] = [
     era: '贞观年间',
     lifespan: '580 — 643',
     seal: '魏',
+    portrait: '/images/characters/weizheng.jpg',
     tagline: '以一人之口，为天下人说话。',
     difficulty: '进阶',
     events: [
@@ -1002,6 +1006,7 @@ export const characters: Character[] = [
     era: '贞观年间',
     lifespan: '571 — 649',
     seal: '靖',
+    portrait: '/images/characters/lijing.jpg',
     tagline: '三千骑入雪原，一战定北疆。',
     difficulty: '挑战',
     events: [
@@ -1112,6 +1117,7 @@ export const characters: Character[] = [
     era: '天圣 — 嘉祐',
     lifespan: '1010 — 1063',
     seal: '赵',
+    portrait: '/images/characters/renzong.jpg',
     tagline: '四十二年不打仗的皇帝，朝堂上却从不安宁。',
     difficulty: '入门',
     events: [
@@ -1220,6 +1226,7 @@ export const characters: Character[] = [
     era: '嘉祐 — 建中靖国',
     lifespan: '1037 — 1101',
     seal: '苏',
+    portrait: '/images/characters/sushi.jpg',
     tagline: '一生被贬八州，把每一处都写成了故乡。',
     difficulty: '进阶',
     events: [
@@ -1375,6 +1382,7 @@ export const characters: Character[] = [
     era: '绍兴年间',
     lifespan: '1103 — 1142',
     seal: '岳',
+    portrait: '/images/characters/yuefei.jpg',
     tagline: '撼山易，撼岳家军难。',
     difficulty: '挑战',
     events: [

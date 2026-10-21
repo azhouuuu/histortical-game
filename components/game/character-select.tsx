@@ -1,14 +1,11 @@
 'use client'
 
 import Image from 'next/image'
-import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Home, Lock, ScrollText } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Home, Lock } from 'lucide-react'
 import {
-  characterClasses,
   charactersOfDynasty,
   dynasties,
   type Character,
-  type CharacterClass,
   type Dynasty,
 } from '@/lib/game-data'
 import { cn } from '@/lib/utils'
@@ -23,7 +20,8 @@ type CharacterSelectProps = {
   onMenu: () => void
 }
 
-type Filter = '全部' | CharacterClass
+/* 屏风序号：壹 贰 叁 …… */
+const ORDINAL = ['壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖']
 
 export function CharacterSelect({
   dynasty,
@@ -34,142 +32,148 @@ export function CharacterSelect({
   onBack,
   onMenu,
 }: CharacterSelectProps) {
-  const [filter, setFilter] = useState<Filter>('全部')
   const roster = charactersOfDynasty(dynasty.id)
-
-  const classes = characterClasses.filter((c) => roster.some((x) => x.className === c))
-  const shown = filter === '全部' ? roster : roster.filter((c) => c.className === filter)
   const doneTotal = roster.reduce((n, c) => n + (completed[c.id]?.length ?? 0), 0)
   const allTotal = roster.reduce((n, c) => n + c.events.length, 0)
 
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-paper text-ink">
-      <Image src="/images/menu-bg.png" alt="" fill priority sizes="100vw" className="object-cover opacity-20" />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(to_bottom,oklch(0.93_0.03_80/0.78)_0%,oklch(0.93_0.03_80/0.93)_45%,oklch(0.93_0.03_80/1)_100%)]"
-      />
-      <div aria-hidden="true" className="paper-texture absolute inset-0 opacity-40" />
+    <main className="relative flex min-h-dvh flex-col overflow-hidden bg-ink text-paper">
+      {/* ── 底景：朝代水墨，压成暗场 ── */}
+      <div aria-hidden="true" className="absolute inset-0">
+        <Image
+          src={dynasty.image}
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="scale-[1.06] object-cover opacity-30 blur-[3px]"
+          style={{ objectPosition: dynasty.focus }}
+        />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_64%_at_50%_34%,oklch(0.13_0.012_50/0.5)_0%,oklch(0.07_0.008_50/0.95)_76%)]" />
+        <div className="absolute inset-0 opacity-[0.07] [background-image:repeating-linear-gradient(92deg,oklch(0.9_0.02_80/0.55)_0_1px,transparent_1px_5px)]" />
+      </div>
 
-      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 py-5 sm:px-8 sm:py-7">
-        <header className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="group flex items-center gap-1.5 text-sm text-ink/60 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-          >
-            <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
-            重择朝代
-          </button>
-          <p className="text-[11px] tracking-[0.4em] text-ink/45">第 二 步 · 择 人</p>
-          <button
-            type="button"
-            onClick={onMenu}
-            className="group flex items-center gap-1.5 text-sm text-ink/60 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-          >
-            <Home className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">主界面</span>
-          </button>
-        </header>
+      {/* ── 顶栏 ── */}
+      <header className="relative z-20 mx-auto flex w-full max-w-[1380px] items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="group flex items-center gap-1.5 text-[13px] text-paper/55 transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
+        >
+          <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+          重择朝代
+        </button>
 
-        {/* 朝代切换 */}
-        <nav aria-label="切换朝代" className="mt-5 flex items-stretch gap-1 border-y border-ink/10 py-1.5">
-          {dynasties.map((d) => {
-            const active = d.id === dynasty.id
-            return (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => (d.available ? onDynastyChange(d) : onLockedDynasty(d))}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'group relative flex flex-1 items-center justify-center gap-1.5 rounded-[2px] py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                  active ? 'bg-ink text-paper' : 'text-ink/55 hover:bg-ink/5 hover:text-ink',
-                  !d.available && !active && 'text-ink/25',
-                )}
-              >
-                <span className="font-display text-lg leading-none">{d.name}</span>
-                <span className="hidden text-[10px] tracking-widest opacity-60 sm:inline">
-                  {d.years.split(' — ')[0]}
-                </span>
-                {!d.available && <Lock className="size-2.5 opacity-60" aria-hidden="true" />}
-              </button>
-            )
-          })}
-        </nav>
+        <div className="flex items-center gap-3">
+          <span className="h-px w-8 bg-gold/30" aria-hidden="true" />
+          <p className="text-[10px] tracking-[0.45em] text-gold/70">第 二 章 · 择 人</p>
+          <span className="h-px w-8 bg-gold/30" aria-hidden="true" />
+        </div>
 
-        <section className="mt-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="flex items-baseline gap-2.5">
-              <h1 className="font-display text-3xl leading-none text-ink sm:text-4xl">{dynasty.fullName}</h1>
-              <span className="text-[11px] tracking-[0.2em] text-ink/40 tabular-nums">{dynasty.years}</span>
-            </div>
-            <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-ink/60">{dynasty.description}</p>
-          </div>
-          <div className="flex items-center gap-2 text-[11px] tracking-widest text-ink/45">
-            <span>史迹</span>
-            <span className="relative h-1 w-24 overflow-hidden rounded-full bg-ink/10">
-              <span
-                className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-700"
-                style={{ width: `${allTotal ? (doneTotal / allTotal) * 100 : 0}%` }}
-              />
-            </span>
-            <span className="tabular-nums text-ink/70">
-              {doneTotal} / {allTotal}
-            </span>
-          </div>
-        </section>
+        <button
+          type="button"
+          onClick={onMenu}
+          className="group flex items-center gap-1.5 text-[13px] text-paper/55 transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
+        >
+          <Home className="size-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">主界面</span>
+        </button>
+      </header>
 
-        {/* 类别筛选 */}
-        <ul className="mt-5 flex flex-wrap gap-1.5">
-          {(['全部', ...classes] as Filter[]).map((item) => {
-            const active = filter === item
-            const count = item === '全部' ? roster.length : roster.filter((c) => c.className === item).length
-            return (
-              <li key={item}>
-                <button
-                  type="button"
-                  onClick={() => setFilter(item)}
-                  aria-pressed={active}
-                  className={cn(
-                    'flex items-center gap-1.5 rounded-[2px] border px-3 py-1.5 text-xs tracking-widest transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                    active
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-ink/15 text-ink/60 hover:border-ink/35 hover:text-ink',
-                  )}
-                >
-                  {item}
-                  <span className={cn('tabular-nums', active ? 'text-primary-foreground/70' : 'text-ink/35')}>
-                    {count}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+      {/* ── 朝代卷签 ── */}
+      <nav
+        aria-label="切换朝代"
+        className="relative z-20 mx-auto mt-3 flex w-full max-w-[1380px] items-center gap-px px-4 sm:mt-4 sm:px-8"
+      >
+        {dynasties.map((d) => {
+          const active = d.id === dynasty.id
+          return (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => (d.available ? onDynastyChange(d) : onLockedDynasty(d))}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'group relative flex flex-1 items-center justify-center gap-1.5 rounded-[1px] px-2 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
+                active
+                  ? 'bg-paper/10 text-paper'
+                  : 'text-paper/40 hover:bg-paper/[0.045] hover:text-paper/75',
+                !d.available && !active && 'text-paper/20',
+              )}
+            >
+              <span className="font-display text-base leading-none tracking-[0.1em]">{d.name}</span>
+              <span className="hidden text-[10px] tracking-[0.2em] opacity-55 sm:inline">
+                {d.years.split(' — ')[0].replace('前 ', '前')}
+              </span>
+              {!d.available && <Lock className="size-2.5 opacity-50" aria-hidden="true" />}
+              {active && (
+                <span className="absolute inset-x-2 -bottom-px h-px bg-gold/70" aria-hidden="true" />
+              )}
+            </button>
+          )
+        })}
+      </nav>
 
-        <ul className="mt-4 grid flex-1 grid-cols-2 content-center gap-3 sm:grid-cols-3 sm:gap-4">
-          {shown.map((character, index) => (
-            <li key={character.id} className="flex">
-              <CharacterCard
-                character={character}
-                index={index}
-                done={completed[character.id]?.length ?? 0}
-                onSelect={() => onSelect(character)}
-              />
-            </li>
+      {/* ── 画屏 ── */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1380px] flex-1 flex-col px-4 pt-4 pb-2 sm:px-8 sm:pt-5">
+        {/* 屏风上轴 */}
+        <div className="relative h-2.5 overflow-hidden rounded-t-[2px] bg-[linear-gradient(to_bottom,oklch(0.52_0.052_58),oklch(0.27_0.03_50))] shadow-[inset_0_1px_0_oklch(0.72_0.07_72/0.45)]">
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 right-0 left-0 bg-[repeating-linear-gradient(90deg,oklch(0_0_0/0.16)_0_2px,transparent_2px_9px)]"
+          />
+        </div>
+
+        <ul className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-0">
+          {roster.map((character, index) => (
+            <ScreenPanel
+              key={character.id}
+              character={character}
+              index={index}
+              done={completed[character.id]?.length ?? 0}
+              onSelect={() => onSelect(character)}
+            />
           ))}
         </ul>
 
-        <p className="mt-5 text-center text-[11px] tracking-widest text-ink/35">
-          事件依史事先后排列 · 须先完成前一则，方可解锁后一则
-        </p>
+        {/* 屏风下轴 */}
+        <div className="relative h-3 overflow-hidden rounded-b-[2px] bg-[linear-gradient(to_bottom,oklch(0.33_0.034_50),oklch(0.19_0.022_48))] shadow-[inset_0_1px_0_oklch(0.56_0.055_68/0.4)]">
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 right-0 left-0 bg-[repeating-linear-gradient(90deg,oklch(0_0_0/0.18)_0_2px,transparent_2px_9px)]"
+          />
+        </div>
       </div>
+
+      {/* ── 屏下题记 ── */}
+      <footer className="relative z-10 mx-auto flex w-full max-w-[1380px] flex-col gap-2 px-4 pt-3 pb-4 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:pt-4 sm:pb-5">
+        <div className="flex items-baseline gap-3">
+          <h1 className="font-display text-xl leading-none whitespace-nowrap text-paper/90">{dynasty.fullName} · 人物谱</h1>
+          <p className="line-clamp-1 text-[11px] tracking-wide text-paper/40">{dynasty.description}</p>
+        </div>
+
+        <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] text-paper/40">
+          <span>史迹</span>
+          <span className="relative h-[3px] w-28 overflow-hidden rounded-full bg-paper/12 sm:w-36">
+            <span
+              className="absolute inset-y-0 left-0 rounded-full bg-gold/85 transition-[width] duration-700"
+              style={{ width: `${allTotal ? (doneTotal / allTotal) * 100 : 0}%` }}
+            />
+          </span>
+          <span className="tabular-nums text-paper/65">
+            {doneTotal} / {allTotal}
+          </span>
+          <span className="hidden h-3 w-px bg-paper/15 sm:block" aria-hidden="true" />
+          <span className="hidden text-paper/30 sm:inline">按史事先后解锁</span>
+        </div>
+      </footer>
     </main>
   )
 }
 
-function CharacterCard({
+/* ── 一扇屏 ── */
+
+function ScreenPanel({
   character,
   index,
   done,
@@ -182,95 +186,188 @@ function CharacterCard({
 }) {
   const total = character.events.length
   const started = done > 0
+  const cleared = done === total
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className="group relative flex w-full flex-col overflow-hidden rounded-sm border border-ink/15 bg-paper/80 text-left shadow-sm backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-gold hover:shadow-xl hover:shadow-ink/10 focus-visible:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    <li
+      className={cn(
+        'group relative flex min-h-[128px] flex-1 md:min-h-0 md:transition-[flex-grow] md:duration-500 md:ease-out md:hover:grow-[1.55]',
+        index > 0 && 'border-t border-t-paper/10 md:border-t-0 md:border-l md:border-l-ink/70',
+      )}
     >
-      <span
-        className="absolute inset-1 z-20 rounded-[2px] border border-ink/10 transition-colors group-hover:border-gold/40"
-        aria-hidden="true"
-      />
-
-      <div className="relative aspect-[4/5] overflow-hidden bg-ink">
-        {character.portrait ? (
-          <Image
-            src={character.portrait}
-            alt={`${character.name}画像`}
-            fill
-            sizes="(max-width: 640px) 45vw, 300px"
-            className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-label={`${character.className} ${character.name} · 已演 ${done} 则，共 ${total} 则`}
+        className="relative flex w-full flex-1 overflow-hidden bg-[oklch(0.145_0.012_50)] text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold md:bg-transparent"
+      >
+        {/* ── 立绘：手机左栏小像，桌面整扇铺满 ── */}
+        <span className="absolute inset-y-0 left-0 w-[40%] overflow-hidden md:inset-0 md:w-full">
+          {character.portrait ? (
+            <Image
+              src={character.portrait}
+              alt={`${character.name}立绘`}
+              fill
+              sizes="(max-width: 768px) 40vw, 34vw"
+              className="object-cover object-[50%_16%] brightness-[0.9] sepia-[0.1] saturate-[0.8] transition-[filter,transform] duration-[900ms] ease-out group-hover:brightness-[1.04] group-hover:sepia-0 group-hover:saturate-100 md:object-[50%_4%] md:group-hover:scale-[1.035]"
+            />
+          ) : (
+            <PortraitFallback character={character} />
+          )}
+          {/* 手机端小像右缘渐隐进暗底 */}
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 bg-[linear-gradient(to_right,transparent_46%,oklch(0.145_0.012_50/0.55)_76%,oklch(0.145_0.012_50)_98%)] md:hidden"
           />
-        ) : (
-          <PortraitSeal character={character} />
-        )}
-        <div
+        </span>
+
+        {/* ── 桌面：水墨压暗与暖光 ── */}
+        <span
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_top,oklch(0.18_0.012_50/0.92)_0%,oklch(0.18_0.012_50/0.35)_35%,transparent_65%)]"
+          className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(to_top,oklch(0.08_0.008_50/0.94)_0%,oklch(0.09_0.01_50/0.6)_24%,oklch(0.1_0.01_50/0.12)_56%,transparent_78%)] md:block"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(to_left,oklch(0.08_0.008_50/0.5)_0%,transparent_26%)] md:block"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 hidden opacity-0 transition-opacity duration-500 [background:radial-gradient(ellipse_80%_50%_at_50%_18%,oklch(0.78_0.09_78/0.12),transparent_70%)] group-hover:opacity-100 md:block"
+        />
+        {/* 桌面：内框 */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[9px] hidden border border-paper/10 transition-colors duration-500 group-hover:border-gold/35 md:block"
         />
 
-        <span className="absolute top-2.5 left-2.5 z-10 rounded-[2px] bg-ink/80 px-2 py-0.5 text-[10px] tracking-[0.2em] text-gold backdrop-blur-sm">
+        {/* ── 桌面：竖排题名（右缘） ── */}
+        <div className="absolute top-5 right-5 hidden flex-col items-center gap-2.5 md:flex">
+          <h2 className="font-display text-[38px] leading-none tracking-[0.16em] text-paper/90 [writing-mode:vertical-rl] [text-shadow:0_2px_16px_oklch(0.04_0_0/0.9)]">
+            {character.name}
+          </h2>
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex size-7 items-center justify-center rounded-[1px] bg-[oklch(0.52_0.17_28)] font-display text-[15px] leading-none text-paper/90 shadow-[0_1px_6px_oklch(0.04_0_0/0.65)] transition-transform duration-500 group-hover:-rotate-3"
+          >
+            {character.seal}
+          </span>
+          {started && (
+            <span className="rounded-[1px] bg-gold px-1 py-0.5 text-[9px] leading-none tracking-widest text-ink">
+              {cleared ? '已终' : '续演'}
+            </span>
+          )}
+        </div>
+
+        {/* ── 桌面：序号与类别（左缘竖排） ── */}
+        <span
+          aria-hidden="true"
+          className="absolute top-5 left-5 hidden font-display text-[13px] tracking-[0.22em] text-gold/55 [writing-mode:vertical-rl] md:block"
+        >
+          {ORDINAL[index] ?? index + 1}
+        </span>
+        <span
+          aria-hidden="true"
+          className="absolute top-[4.6rem] left-5 hidden text-[10px] tracking-[0.44em] text-paper/40 [writing-mode:vertical-rl] md:block"
+        >
           {character.className}
         </span>
-        {started && (
-          <span className="absolute top-2.5 right-2.5 z-10 rounded-[2px] bg-gold px-1.5 py-0.5 text-[10px] tracking-widest text-ink">
-            续演
-          </span>
-        )}
 
-        <div className="absolute inset-x-0 bottom-0 z-10 px-3.5 pb-3">
-          <h2 className="font-display text-2xl leading-none text-paper">{character.name}</h2>
-          <p className="mt-1 truncate text-[10px] tracking-[0.18em] text-gold/85">{character.title}</p>
-        </div>
-      </div>
-
-      <div className="relative z-10 flex flex-1 flex-col gap-2.5 p-3.5">
-        <p className="line-clamp-2 text-xs leading-relaxed text-ink/70">{character.tagline}</p>
-
-        <div className="mt-auto flex flex-col gap-1.5 border-t border-ink/10 pt-2.5">
-          <div className="flex items-center justify-between text-[11px] text-ink/50">
-            <span className="flex items-center gap-1.5">
-              <ScrollText className="size-3 text-primary/70" aria-hidden="true" />
-              {total} 则
-            </span>
-            <span className={cn('tabular-nums', done === total ? 'text-gold' : 'text-ink/45')}>
-              {done}/{total}
+        {/* ── 桌面：底部题跋 ── */}
+        <div className="absolute inset-x-5 bottom-5 hidden md:block">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[10px] tracking-[0.22em] text-gold/75">{character.title}</p>
+            <span className="shrink-0 text-[9px] tracking-[0.28em] text-gold/0 transition-colors duration-300 group-hover:text-gold/80">
+              入 戏 →
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="relative h-0.5 flex-1 overflow-hidden rounded-full bg-ink/10">
+
+          {/* 悬停展开：一句话气质 */}
+          <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-out group-hover:grid-rows-[1fr]">
+            <div className="overflow-hidden">
+              <p className="pt-1.5 text-xs leading-relaxed text-paper/65">{character.tagline}</p>
+            </div>
+          </div>
+
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="relative h-[2px] flex-1 overflow-hidden bg-paper/15">
               <span
-                className="absolute inset-y-0 left-0 rounded-full bg-primary/80 transition-[width] duration-500"
-                style={{ width: `${(done / total) * 100}%` }}
+                className={cn(
+                  'absolute inset-y-0 left-0 transition-[width] duration-700',
+                  cleared ? 'bg-gold' : 'bg-paper/55',
+                )}
+                style={{ width: `${total ? (done / total) * 100 : 0}%` }}
               />
             </span>
+            <span
+              className={cn(
+                'shrink-0 text-[10px] tracking-widest tabular-nums',
+                cleared ? 'text-gold' : 'text-paper/45',
+              )}
+            >
+              {done}/{total} 则
+            </span>
             <ArrowRight
-              className="size-3.5 shrink-0 text-ink/35 transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
               aria-hidden="true"
+              className="size-3 shrink-0 text-paper/30 transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-gold"
             />
           </div>
         </div>
-      </div>
-    </button>
+
+        {/* ── 手机：右栏名录 ── */}
+        <div className="relative z-10 flex w-full flex-col justify-center gap-2 py-3 pr-3 pl-[44%] md:hidden">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-[24px] leading-none tracking-wide text-paper/92">
+              {character.name}
+            </h2>
+            <span
+              aria-hidden="true"
+              className="flex size-4.5 items-center justify-center rounded-[1px] bg-[oklch(0.52_0.17_28)] font-display text-[10px] leading-none text-paper/90"
+            >
+              {character.seal}
+            </span>
+            <span className="rounded-[1px] border border-gold/35 px-1 py-px text-[9px] tracking-[0.16em] text-gold/75">
+              {character.className}
+            </span>
+            {started && (
+              <span className="rounded-[1px] bg-gold px-1 py-px text-[9px] leading-none tracking-widest text-ink">
+                {cleared ? '已终' : '续演'}
+              </span>
+            )}
+          </div>
+          <p className="truncate text-[10px] tracking-[0.16em] text-gold/65">{character.title}</p>
+          <div className="flex items-center gap-2">
+            <span className="relative h-[2px] flex-1 overflow-hidden bg-paper/15">
+              <span
+                className={cn(
+                  'absolute inset-y-0 left-0',
+                  cleared ? 'bg-gold' : 'bg-paper/55',
+                )}
+                style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+              />
+            </span>
+            <span
+              className={cn(
+                'shrink-0 text-[10px] tabular-nums',
+                cleared ? 'text-gold' : 'text-paper/45',
+              )}
+            >
+              {done}/{total}
+            </span>
+            <ArrowRight aria-hidden="true" className="size-3 shrink-0 text-paper/30" />
+          </div>
+        </div>
+      </button>
+    </li>
   )
 }
 
-function PortraitSeal({ character }: { character: Character }) {
+function PortraitFallback({ character }: { character: Character }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,oklch(0.34_0.04_55)_0%,oklch(0.17_0.012_50)_72%)]">
-      <span aria-hidden="true" className="font-display text-[7rem] leading-none text-paper/20">
+    <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_50%_36%,oklch(0.32_0.035_55)_0%,oklch(0.14_0.01_50)_74%)]">
+      <span aria-hidden="true" className="font-display text-[5rem] leading-none text-paper/18">
         {character.seal}
       </span>
-      <span aria-hidden="true" className="absolute size-24 rounded-sm border border-gold/30" />
-      <span aria-hidden="true" className="absolute size-20 rounded-sm border border-gold/12" />
-      <span
-        aria-hidden="true"
-        className="absolute right-3 bottom-14 select-none text-[10px] tracking-[0.4em] text-gold/40 [writing-mode:vertical-rl]"
-      >
-        {character.lifespan}
-      </span>
+      <span aria-hidden="true" className="absolute size-20 rounded-sm border border-gold/25" />
     </div>
   )
 }
