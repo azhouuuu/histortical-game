@@ -235,8 +235,8 @@ export function EventSelect({
       </p>
 
       {/* ── 轮播 ── */}
-      <div className="relative z-10 mx-auto flex w-full max-w-[1240px] min-h-0 flex-1 items-center px-4 py-3 sm:px-8">
-        <div className="relative flex h-full w-full items-center justify-center">
+      <div className="relative z-10 mx-auto flex w-full max-w-[1240px] min-h-0 flex-1 items-stretch px-4 py-3 sm:px-8 2xl:max-w-[1480px]">
+        <div className="relative flex w-full min-w-0 items-center justify-center">
           {/* 聚光：把当前这一卷从暗场里托出来 */}
           <span
             aria-hidden="true"
@@ -260,11 +260,11 @@ export function EventSelect({
               />
             )
           })}
-
-          {/* 左右箭头 */}
-          <CarouselArrow dir="prev" disabled={active === 0} onClick={() => go(-1)} />
-          <CarouselArrow dir="next" disabled={active === last} onClick={() => go(1)} />
         </div>
+
+        {/* 左右两侧的翻卷区：整条可点 */}
+        <EdgeArrow dir="prev" disabled={active === 0} onClick={() => go(-1)} />
+        <EdgeArrow dir="next" disabled={active === last} onClick={() => go(1)} />
       </div>
 
       {/* ── 卷签条 ── */}
@@ -322,8 +322,8 @@ export function EventSelect({
 
       {/* ── 底栏操作 ── */}
       <div className="relative z-20 mx-auto mt-2 flex w-full max-w-[1240px] items-center justify-between gap-3 px-4 pb-4 sm:px-8 sm:pb-5">
-        {/* 手机端的翻页 */}
-        <div className="flex items-center gap-1.5 sm:hidden">
+        {/* 手机 / 平板的翻页（大屏用两侧翻卷区） */}
+        <div className="flex items-center gap-1.5 lg:hidden">
           <MiniArrow dir="prev" disabled={active === 0} onClick={() => go(-1)} />
           <span className="text-[10px] tracking-[0.2em] text-paper/35 tabular-nums">
             {active + 1} / {items.length}
@@ -331,8 +331,8 @@ export function EventSelect({
           <MiniArrow dir="next" disabled={active === last} onClick={() => go(1)} />
         </div>
 
-        <p className="hidden text-[10px] tracking-[0.22em] text-paper/35 sm:block">
-          ← → 翻卷 · Enter 演绎 · 历史锚点不因重玩而改写
+        <p className="hidden text-[10px] tracking-[0.22em] text-paper/35 lg:block">
+          点两侧翻卷 · ← → 亦可 · Enter 演绎 · 历史锚点不因重玩而改写
         </p>
 
         <div className="flex items-center gap-2">
@@ -544,7 +544,9 @@ function EventCard({
 
 /* ── 控件 ── */
 
-function CarouselArrow({
+/* ── 左右翻卷区：整条竖直区域都可点，中间一枚大圆钮 ── */
+
+function EdgeArrow({
   dir,
   disabled,
   onClick,
@@ -561,14 +563,60 @@ function CarouselArrow({
       disabled={disabled}
       aria-label={dir === 'prev' ? '上一则' : '下一则'}
       className={cn(
-        'absolute top-1/2 z-30 hidden size-11 -translate-y-1/2 items-center justify-center rounded-full border transition-all duration-300 sm:flex',
-        dir === 'prev' ? 'left-0 lg:-left-2' : 'right-0 lg:-right-2',
-        disabled
-          ? 'cursor-default border-paper/10 text-paper/15'
-          : 'border-gold/40 text-gold/80 hover:bg-gold hover:text-ink hover:shadow-[0_0_24px_oklch(0.74_0.09_80/0.35)]',
+        'group absolute inset-y-0 z-30 hidden w-[100px] items-center justify-center transition-opacity duration-500 lg:flex xl:w-[124px]',
+        dir === 'prev' ? 'left-0' : 'right-0',
+        disabled ? 'cursor-default opacity-45' : 'cursor-pointer',
       )}
     >
-      <Icon className="size-5" aria-hidden="true" />
+      {/* 悬停时整条透出侧边压墨，提示「这一整条都能点」 */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100',
+          dir === 'prev'
+            ? 'bg-[linear-gradient(to_right,oklch(0.07_0.008_50/0.82)_0%,oklch(0.08_0.01_50/0.34)_56%,transparent_100%)]'
+            : 'bg-[linear-gradient(to_left,oklch(0.07_0.008_50/0.82)_0%,oklch(0.08_0.01_50/0.34)_56%,transparent_100%)]',
+        )}
+      />
+      {/* 卷边：一条竖直细线 */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-y-[10%] w-px bg-paper/12 transition-colors duration-500 group-hover:bg-gold/45',
+          dir === 'prev' ? 'left-[22%]' : 'right-[22%]',
+        )}
+      />
+
+      {/* 大圆钮 */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative flex size-[68px] items-center justify-center rounded-full border transition-[background-color,border-color,box-shadow,transform] duration-300 ease-out lg:size-[86px]',
+          disabled
+            ? 'border-paper/12 bg-ink/25 text-paper/25'
+            : 'border-gold/45 bg-ink/70 text-gold/85 backdrop-blur-[3px] group-hover:scale-[1.07] group-hover:border-gold group-hover:bg-gold group-hover:text-ink group-hover:shadow-[0_0_42px_oklch(0.74_0.09_80/0.45)]',
+        )}
+      >
+        <Icon className="size-9 lg:size-12" strokeWidth={1.2} aria-hidden="true" />
+        {/* 悬停时圆钮外的一圈涟漪 */}
+        {!disabled && (
+          <span
+            aria-hidden="true"
+            className="absolute -inset-2 rounded-full border border-gold/0 transition-[border-color,transform] duration-500 group-hover:scale-110 group-hover:border-gold/25"
+          />
+        )}
+      </span>
+
+      {/* 竖排小字，点明这一条是翻卷 */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute top-[calc(50%+62px)] hidden text-[10px] tracking-[0.42em] [writing-mode:vertical-rl] transition-colors duration-300 xl:block',
+          disabled ? 'text-paper/25' : 'text-paper/35 group-hover:text-gold/90',
+        )}
+      >
+        {dir === 'prev' ? '上一则' : '下一则'}
+      </span>
     </button>
   )
 }
@@ -590,11 +638,11 @@ function MiniArrow({
       disabled={disabled}
       aria-label={dir === 'prev' ? '上一则' : '下一则'}
       className={cn(
-        'flex size-8 items-center justify-center border transition-colors',
+        'flex size-10 items-center justify-center border transition-colors',
         disabled ? 'border-paper/10 text-paper/15' : 'border-gold/40 text-gold/80 active:bg-gold/20',
       )}
     >
-      <Icon className="size-4" aria-hidden="true" />
+      <Icon className="size-5" aria-hidden="true" />
     </button>
   )
 }
