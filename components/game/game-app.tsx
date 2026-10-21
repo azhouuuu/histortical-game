@@ -6,6 +6,7 @@ import { DynastySelect } from './dynasty-select'
 import { CharacterSelect } from './character-select'
 import { EventSelect } from './event-select'
 import { EventIntro } from './event-intro'
+import { DecisionVeil } from './decision-veil'
 import { GameScreen, type EventResult } from './game-screen'
 import { EndingScreen } from './ending-screen'
 import { CardCodex } from './card-codex'
@@ -36,6 +37,7 @@ import {
   type MemoryCard,
 } from '@/lib/cards'
 import { addEventToRun, emptyRun, judgeEnding, type RunStats } from '@/lib/endings'
+import { goalOf } from '@/lib/gate'
 
 type View = 'menu' | 'dynasties' | 'characters' | 'events' | 'game' | 'ending'
 
@@ -70,6 +72,8 @@ export function GameApp() {
   const [eventIndex, setEventIndex] = useState(0)
   /** 非空时先播这一则的开场过场，播完再进牌局 */
   const [introFor, setIntroFor] = useState<number | null>(null)
+  /** 对白收束之后、「请做出决策」那一层黑幕 */
+  const [veil, setVeil] = useState(false)
   const [highlight, setHighlight] = useState<number | null>(null)
   const [resources, setResources] = useState<ResourceState>(initialResources)
   /** 一条人物线上的累计账：出牌表现、施政倾向、史实契合 */
@@ -192,6 +196,7 @@ export function GameApp() {
     playSound('page', sound)
     setHighlight(null)
     setEventIndex(index)
+    setVeil(false)
     setIntroFor(index)
   }
 
@@ -443,7 +448,19 @@ export function GameApp() {
           onDone={() => {
             setIntroFor(null)
             setView('game')
+            /* 牌局先垫在黑幕底下，幕散时直接看到案上的牌 */
+            setVeil(true)
           }}
+        />
+      )}
+
+      {veil && character && (
+        <DecisionVeil
+          event={character.events[eventIndex] ?? character.events[0]}
+          goal={goalOf((character.events[eventIndex] ?? character.events[0]).difficulty)}
+          eventIndex={eventIndex}
+          sound={sound}
+          onDone={() => setVeil(false)}
         />
       )}
 
