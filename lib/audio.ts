@@ -63,7 +63,7 @@ function noise(ac: AudioContext, duration: number, volume: number, filterHz: num
   src.start(t0)
 }
 
-export type SoundName = 'tap' | 'confirm' | 'gain' | 'loss' | 'page'
+export type SoundName = 'tap' | 'confirm' | 'gain' | 'loss' | 'page' | 'stamp' | 'brush'
 
 export function playSound(name: SoundName, options: { muted?: boolean; volume?: number } = {}) {
   if (options.muted) return
@@ -96,6 +96,16 @@ export function playSound(name: SoundName, options: { muted?: boolean; volume?: 
       tone(ac, { freq: 190, endFreq: 92, duration: 0.7, gain: 0.14, type: 'sawtooth' }, volume)
       tone(ac, { freq: 140, endFreq: 70, duration: 0.9, gain: 0.08, type: 'sine', delay: 0.04 }, volume)
       noise(ac, 0.4, volume * 0.5, 900)
+      break
+    case 'stamp':
+      // 印章砸在纸上的那一下：低频闷响 + 纸屑
+      tone(ac, { freq: 168, endFreq: 58, duration: 0.42, gain: 0.24, type: 'sine' }, volume)
+      tone(ac, { freq: 96, endFreq: 52, duration: 1.15, gain: 0.15, type: 'sine', delay: 0.01 }, volume)
+      noise(ac, 0.3, volume * 0.6, 760)
+      break
+    case 'brush':
+      // 笔尖擦过纸面
+      noise(ac, 0.26, volume * 0.32, 3400)
       break
   }
 }

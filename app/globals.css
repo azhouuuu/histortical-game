@@ -448,6 +448,159 @@
   }
 }
 
+/* ── 结局分幕 ── */
+
+/* 结局名：一个字一个字从墨里浮出来 */
+@keyframes ending-word {
+  0% {
+    opacity: 0;
+    transform: translateY(0.4em) scale(1.08);
+    filter: blur(16px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* 镜头极缓推进，让定场画不是死的 */
+@keyframes slow-push {
+  0% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1.16) translateY(-1.4%);
+  }
+}
+
+/* 落章：整个舞台跟着震一下 */
+@keyframes stage-shake {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  16% {
+    transform: translate3d(-7px, 4px, 0);
+  }
+  34% {
+    transform: translate3d(6px, -3px, 0);
+  }
+  52% {
+    transform: translate3d(-4px, 2px, 0);
+  }
+  70% {
+    transform: translate3d(2px, -1px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 一道金线扫过标题 */
+@keyframes sheen-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-14deg);
+    opacity: 0;
+  }
+  26% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(240%) skewX(-14deg);
+    opacity: 0;
+  }
+}
+
+/* 「轻触继续」的呼吸 */
+@keyframes prompt-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(5px);
+  }
+}
+
+/* 墨点洇开 */
+@keyframes ink-seep {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+    filter: blur(6px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0.6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+/* 两张纸落桌：左边的先放下，右边的随后压上来 */
+@keyframes sheet-left {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) rotate(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes sheet-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(26px, -16px, 0) rotate(4.5deg) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@utility animate-sheet-left {
+  animation: sheet-left 0.72s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@utility animate-sheet-right {
+  animation: sheet-right 0.68s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@utility animate-ending-word {
+  animation: ending-word 1s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@utility animate-slow-push {
+  animation: slow-push 20s ease-out both;
+}
+
+@utility animate-stage-shake {
+  animation: stage-shake 0.46s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@utility animate-sheen-sweep {
+  animation: sheen-sweep 1.6s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+@utility animate-prompt-breathe {
+  animation: prompt-breathe 2.6s ease-in-out infinite;
+}
+
+@utility animate-ink-seep {
+  animation: ink-seep 0.72s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
 @utility animate-veil-in {
   animation: veil-in 0.24s ease-out;
 }
@@ -501,7 +654,15 @@
   .animate-card-fly,
   .animate-card-deal,
     .animate-echo-unfold,
-    .animate-echo-ink {
+    .animate-echo-ink,
+  .animate-ending-word,
+  .animate-slow-push,
+  .animate-stage-shake,
+  .animate-sheen-sweep,
+  .animate-prompt-breathe,
+  .animate-ink-seep,
+  .animate-sheet-left,
+  .animate-sheet-right {
     animation: none !important;
   }
 

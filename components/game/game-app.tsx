@@ -496,6 +496,7 @@ export function GameApp() {
           verdict={judgeEnding(character.id, run, resources)}
           resources={resources}
           run={run}
+          sound={sound}
           onReplay={() => {
             playSound('confirm', sound)
             setResources(initialResources)
