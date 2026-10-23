@@ -1,55 +1,37 @@
 import type { CardDomain } from './cards'
 import type { ResourceKey, ResourceState } from './game-data'
+import { RESOURCE_LABEL, domainResource } from './paths'
 import { traitTone, type Beat, type TraitId } from './narrative'
 
 /* ── 结局判定 ──
-   原来的问题是：出牌只把每局的「局势值」顶上去，局末归零；
-   抉择改的四维资源，却从来不参与任何判定。
-   等于前面打得再烂，最后也只看一眼资源数字，故事没有收束。
+   玩家要能回答一个问题：我打的牌，凭什么变成这个结局？
+   答案必须是一条看得见的三步链，不能有任何隐藏词表：
 
-   这里把三样东西接起来：
-   1. 出牌表现 —— 每局 momentum / goal，跨事件累加
-   2. 施政倾向 —— 打出的牌按领域归到五种「政风」
-   3. 四维资源 —— 抉择与出牌共同推出来的国势
+     1. 落牌 —— 每张牌只推一维国力（军力/威望/国库/民心）
+     2. 国力 —— HUD 与结算页上实时看得见，起点是每个人物自己的「底子」
+     3. 形状 —— 三则打完，四维长成一个形状；哪个高、哪个垮，决定你是谁
 
-   三者合成一个「史评结局」，打完一条人物线才给。 */
-
-export type PathKey = '武功' | '富国' | '权术' | '文治' | '怀柔'
-
-export const pathKeys: PathKey[] = ['武功', '富国', '权术', '文治', '怀柔']
-
-/** 牌面领域 → 政风。出什么牌，就把这个国家往哪个方向推 */
-export const domainToPath: Record<CardDomain, PathKey> = {
-  军事: '武功',
-  经济: '富国',
-  政治: '权术',
-  文化: '文治',
-  外交: '怀柔',
-}
-
-export const pathBlurb: Record<PathKey, string> = {
-  武功: '以兵威立国，边患可平，府库易虚。',
-  富国: '先足食货，再论其他，民力由此得养。',
-  权术: '制衡在手，凡事决于一人，人心未必归附。',
-  文治: '以教化与制度立秩序，见效慢而根基深。',
-  怀柔: '以盟约与怀远驭四夷，省兵省费，也需底气。',
-}
+   所以判定只读两样东西：终局四维的形状，和你与史相合的比例。
+   政风那套「武功/富国/权术/文治/怀柔」已经整个删掉 —— 多一套词，
+   玩家就要多翻译一次，因果就断在那里。 */
 
 export type RunStats = {
   /** 已演绎的事件数 */
   events: number
   /** 累计出牌张数 */
   cardsPlayed: number
-  /** 每局 momentum 之和 */
-  perfSum: number
-  /** 每局 goal 之和 */
-  perfGoalSum: number
-  /** 五路政风计数 */
-  paths: Record<PathKey, number>
-  /** 与史相合的抉择数 */
-  historical: number
-  /** 抉择总数 */
-  choices: number
+  /** 打了几场对局 */
+  duels: number
+  /** 打赢了几场 */
+  wins: number
+  /** 没打赢的那几则 */
+  misses: string[]
+  /** 累计硬吃意图、折掉多少国力 */
+  loss: number
+  /** 累计化解了几条意图 */
+  answered: number
+  /** 各维国力靠牌推出多少次 —— 「你靠什么打」 */
+  means: Record<ResourceKey, number>
   /** 每回合回响留下的印记 */
   traits: Partial<Record<TraitId, number>>
   /** 本纪：所有回合的回响，按序展开 */
@@ -59,32 +41,37 @@ export type RunStats = {
 export const emptyRun = (): RunStats => ({
   events: 0,
   cardsPlayed: 0,
-  perfSum: 0,
-  perfGoalSum: 0,
-  paths: { 武功: 0, 富国: 0, 权术: 0, 文治: 0, 怀柔: 0 },
-  historical: 0,
-  choices: 0,
+  duels: 0,
+  wins: 0,
+  misses: [],
+  loss: 0,
+  answered: 0,
+  means: { minxin: 0, guoku: 0, junli: 0, weiwang: 0 },
   traits: {},
   chronicle: [],
 })
 
-/** 每局结束后把这一局的账记进去 */
+/** 每场对局之后把这一局的账记进去 */
 export function addEventToRun(
   run: RunStats,
   input: {
-    momentum: number
-    goal: number
+    eventId: string
+    won: boolean
+    /** 这一场硬吃意图折掉的国力总量 */
+    loss: number
+    /** 这一场化解了几条意图 */
+    answered: number
+    /** 打出的牌各属什么域 */
     domains: CardDomain[]
-    isHistorical: boolean
     /** 这一局的回响，用来累计印记与本纪 */
     echoes?: Beat[]
   },
 ): RunStats {
-  const paths = { ...run.paths }
-  for (const domain of input.domains) paths[domainToPath[domain]] += 1
+  const means = { ...run.means }
+  for (const domain of input.domains) means[domainResource[domain]] += 1
 
-  /* 回响里的印记逐局累积。它是「打牌 → 剧情 → 结局」这条链上
-     真正承重的东西：牌决定印记，印记决定结局的成色。 */
+  /* 回响里的印记逐场累积。它是「打牌 → 剧情 → 结局」这条链上
+     真正承重的东西：出牌决定印记，印记决定结局的成色。 */
   const echoes = input.echoes ?? []
   const traits = { ...run.traits }
   for (const beat of echoes) {
@@ -94,17 +81,26 @@ export function addEventToRun(
   return {
     events: run.events + 1,
     cardsPlayed: run.cardsPlayed + input.domains.length,
-    perfSum: run.perfSum + input.momentum,
-    perfGoalSum: run.perfGoalSum + input.goal,
-    paths,
-    historical: run.historical + (input.isHistorical ? 1 : 0),
-    choices: run.choices + 1,
+    duels: run.duels + 1,
+    wins: run.wins + (input.won ? 1 : 0),
+    misses: input.won ? run.misses : [...run.misses, input.eventId],
+    loss: run.loss + input.loss,
+    answered: run.answered + input.answered,
+    means,
     traits,
     chronicle: [...run.chronicle, ...echoes],
   }
 }
 
 export type EndingId = 'shengshi' | 'baye' | 'quanshu' | 'shoucheng' | 'qingfu'
+
+/** 主导国力 → 结局原型。四维就是四张脸，没有第五套说法 */
+const resourceEnding: Record<ResourceKey, EndingId> = {
+  junli: 'baye',
+  weiwang: 'quanshu',
+  guoku: 'shengshi',
+  minxin: 'shengshi',
+}
 
 export type EndingVerdict = {
   id: EndingId
@@ -119,12 +115,16 @@ export type EndingVerdict = {
   rank: '上' | '中' | '下'
   /** 出牌表现，0 起，1 为刚好达标 */
   perf: number
-  /** 主导政风；没有明显主导时为 null */
-  mainPath: PathKey | null
-  /** 施政的书面说法：主「武功」/ 诸路杂糅 / 未及施政 */
-  pathLabel: string
-  /** 史实契合率 */
-  historicalRate: number
+  /** 终局最高的那一维：这个国家的形状 */
+  top: ResourceKey
+  /** 终局最低的那一维 */
+  low: ResourceKey
+  /** 最高与最低之差，越大越偏科 */
+  spread: number
+  /** 较开局的四维平均涨幅 */
+  rise: number
+  /** 胜率：赢了几场 */
+  winRate: number
   /** 判定依据的白话解释 */
   reasons: string[]
 }
@@ -237,16 +237,20 @@ const kindOf: Record<EndingId, { kind: string; rank: '上' | '中' | '下'; line
   },
 }
 
-/** 判定：资源结构 + 出牌表现 + 政风 */
+/**
+ * 判定：只看「打赢了几场」与「终局四维的形状」。
+ * 起点（start）也参与 —— 同一个终局数值，从低处爬上来的评价更高。
+ */
 export function judgeEnding(
   characterId: string,
   run: RunStats,
   res: ResourceState,
+  start: ResourceState,
 ): EndingVerdict {
-  const rawPerf = run.perfGoalSum > 0 ? run.perfSum / run.perfGoalSum : 1
+  const winRate = run.duels > 0 ? run.wins / run.duels : 0
 
-  /* 印记给表现加减成：多一个助益印记 +2%，多一个损耗印记 −2%。
-     这样「打得险胜」和「赢得干净」会拉开差距，而不是只看数字。 */
+  /* 印记给胜率加减成：多一个助益印记 +2%，多一个损耗印记 −2%。
+     这样「险胜」和「赢得干净」会拉开差距，而不是只看场次。 */
   let goodMarks = 0
   let badMarks = 0
   for (const [id, count] of Object.entries(run.traits) as [TraitId, number][]) {
@@ -254,79 +258,61 @@ export function judgeEnding(
     if (tone > 0) goodMarks += count
     else if (tone < 0) badMarks += count
   }
-  const perf = Math.max(0, Math.min(1.25, rawPerf + (goodMarks - badMarks) * 0.02))
+  const perf = Math.max(0, Math.min(1.25, winRate + (goodMarks - badMarks) * 0.02))
 
-  const lowest = Math.min(...Object.values(res))
-  const avg = (res.minxin + res.guoku + res.junli + res.weiwang) / 4
-  const historicalRate = run.choices ? run.historical / run.choices : 0
-
-  const topPath = (Object.entries(run.paths) as [PathKey, number][]).reduce(
-    (best, cur) => (cur[1] > best[1] ? cur : best),
-    ['文治', 0] as [PathKey, number],
-  )
-  const hasPath = topPath[1] > 0
-  const mainPath = hasPath ? topPath[0] : '文治'
-  /* 只有一路明显领先（占到全部出牌的三分之一以上）才算「主导路线」。
-     否则视为诸路杂糅，改由四维资源判定 —— 不这样，
-     因为威望最容易堆高，所有人都会收敛到「权术」结局。 */
-  const topShare = run.cardsPlayed ? topPath[1] / run.cardsPlayed : 0
-  const dominant = hasPath && topShare >= 0.35
+  const entries = Object.entries(res) as [ResourceKey, number][]
+  const sorted = [...entries].sort((a, b) => b[1] - a[1])
+  const top = sorted[0][0]
+  const low = sorted[sorted.length - 1][0]
+  const topValue = sorted[0][1]
+  const lowValue = sorted[sorted.length - 1][1]
+  const spread = topValue - lowValue
+  const avg = entries.reduce((sum, [, v]) => sum + v, 0) / entries.length
+  const startAvg =
+    (Object.values(start) as number[]).reduce((sum, v) => sum + v, 0) / 4
+  const rise = Math.round(avg - startAvg)
 
   const reasons: string[] = []
   let id: EndingId
 
-  /* 判定顺序很关键：
-     先看有没有崩（资源和出牌表现），再按「主政风」分岔 ——
-     主打军事牌走霸业，主打政治牌走权术，主打经济/文化牌走盛世。
-     这样玩家出什么牌，结局就长什么样，而不是最后只看一眼资源数字。 */
-  if (lowest < 18 || avg < 32) {
+  /* 判定顺序：
+     先看国势有没有崩；再看你赢了几场；
+     最后看四维长成什么形状 —— 它决定你成为哪一种人。
+     赢下来的场次决定你配不配最高那一档。 */
+  if (lowValue < 15 || avg < 28) {
     id = 'qingfu'
-    reasons.push(`四维中有资源跌到 ${lowest}，国势已无可支撑`)
-  } else if (perf < 0.6) {
+    reasons.push(`${RESOURCE_LABEL[low]}只剩 ${lowValue}，国势已无可支撑`)
+  } else if (run.misses.length >= 2) {
+    /* 三则里两则没打赢，说明你在真正要紧的关口上没顶住 */
     id = 'qingfu'
-    reasons.push(`出牌表现 ${Math.round(perf * 100)}%，每局局势都未达成，事皆失机`)
-  } else if (dominant && mainPath === '武功' && res.junli >= 70) {
-    id = 'baye'
-    reasons.push(`主推「武功」牌 ${run.paths['武功']} 张，军力打到 ${res.junli}`)
-  } else if (dominant && mainPath === '权术' && res.weiwang >= 65) {
-    id = 'quanshu'
-    reasons.push(`主推「权术」牌 ${run.paths['权术']} 张，威望堆到 ${res.weiwang}`)
-  } else if (dominant && mainPath === '富国' && res.guoku >= 62) {
-    id = 'shengshi'
-    reasons.push(`主推「富国」牌 ${run.paths['富国']} 张，国库积到 ${res.guoku}`)
-  } else if (dominant && mainPath === '文治' && res.minxin >= 62) {
-    id = 'shengshi'
-    reasons.push(`主推「文治」牌 ${run.paths['文治']} 张，民心养到 ${res.minxin}`)
-  } else if (dominant && mainPath === '怀柔' && res.weiwang >= 62 && res.junli < 74) {
+    reasons.push(`三则里有 ${run.misses.length} 则没顶住，只能任事态自己走`)
+  } else if (winRate < 0.67) {
     id = 'shoucheng'
-    reasons.push(`主推「怀柔」牌 ${run.paths['怀柔']} 张，以盟约代兵戈`)
-  } else if (perf >= 0.88 && res.minxin >= 66 && res.guoku >= 58) {
-    id = 'shengshi'
-    reasons.push(`出牌表现 ${Math.round(perf * 100)}%，民心 ${res.minxin}、国库 ${res.guoku} 皆有余裕`)
-  } else if (res.junli >= 78 && res.weiwang >= 62) {
-    id = 'baye'
-    reasons.push(`军力 ${res.junli}、威望 ${res.weiwang}，以兵威立国`)
-  } else if (res.weiwang >= 70 && res.minxin < 62) {
-    id = 'quanshu'
-    reasons.push(`威望 ${res.weiwang} 而民心仅 ${res.minxin}，权柄独重`)
+    reasons.push(`只赢了 ${run.wins}/${run.duels} 场，守成而已`)
+  } else if (spread < 8) {
+    id = 'shoucheng'
+    reasons.push(`四维最高 ${topValue}、最低 ${lowValue}，相差不足 8 —— 没有一路走到底`)
   } else {
-    id = 'shoucheng'
-    reasons.push('四维均未越界，亦无一路做到极处')
+    const base = resourceEnding[top]
+    if (run.misses.length > 0) {
+      id = base === 'shengshi' ? 'shoucheng' : base === 'baye' ? 'quanshu' : base
+      reasons.push(`主导国力是${RESOURCE_LABEL[top]}（${topValue}），本可走「${kindOf[base].kind}」`)
+      reasons.push(`但有一则没打赢 —— 史笔降一档`)
+    } else {
+      id = base
+      reasons.push(`主导国力是${RESOURCE_LABEL[top]}（${topValue}），${run.wins} 场全胜`)
+    }
   }
-  reasons.push(
-    !hasPath
-      ? '全盘未出一牌，谈不上施政'
-      : dominant
-        ? `全盘出牌 ${run.cardsPlayed} 张，「${mainPath}」占 ${Math.round(topShare * 100)}%，已成主路`
-        : `全盘出牌 ${run.cardsPlayed} 张，诸路杂糅，无一路过半`,
-  )
+
+  if (rise > 0) reasons.push(`较开局，四维平均推高 ${rise} 点`)
+  else if (rise < 0) reasons.push(`较开局，四维平均跌落 ${-rise} 点`)
+
   if (goodMarks || badMarks) {
     reasons.push(
       `回响留下助益印记 ${goodMarks} 个、损耗印记 ${badMarks} 个` +
         (Math.abs(goodMarks - badMarks) >= 2 ? '，成败早有征兆' : ''),
     )
   }
-  reasons.push(`与史相合 ${run.historical}/${run.choices} 则`)
 
   const meta = kindOf[id]
   return {
@@ -337,9 +323,11 @@ export function judgeEnding(
     note: meta.note,
     rank: meta.rank,
     perf,
-    mainPath: dominant ? mainPath : null,
-    pathLabel: !hasPath ? '未及施政' : dominant ? `主「${mainPath}」` : '诸路杂糅',
-    historicalRate,
+    top,
+    low,
+    spread,
+    rise,
+    winRate,
     reasons,
   }
 }

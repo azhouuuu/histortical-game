@@ -178,6 +178,27 @@
   }
 }
 
+/* 挨了一下：整个对局面板横向抖两下，幅度很小 —— 要的是「被击中」的实感，
+   不是让人眼睛花。意图落地时用。 */
+@keyframes hit-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-5px, 1px, 0);
+  }
+  38% {
+    transform: translate3d(4px, -1px, 0);
+  }
+  58% {
+    transform: translate3d(-3px, 1px, 0);
+  }
+  78% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
 @keyframes seal-stamp {
   0% {
     opacity: 0;
@@ -329,6 +350,10 @@
   animation: impact-flash 0.8s ease-out forwards;
 }
 
+@utility animate-hit-shake {
+  animation: hit-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
 @utility animate-seal-stamp {
   animation: seal-stamp 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
 }
@@ -412,6 +437,85 @@
   100% {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* 章回过渡：中缝那道竖朱线，自上而下裂开 */
+@keyframes bridge-rule {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+/* ── 对局落幕 ── */
+
+/* 黑场漫上来，牌桌沉进暗里 */
+@keyframes scrim-fall {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* 立绘从墨里浮出：先是一团模糊的影，再立住 */
+@keyframes duelist-emerge {
+  0% {
+    opacity: 0;
+    transform: scale(1.12) translateY(10px);
+    filter: blur(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* 字幕：自下方浮起，字距从散到收，像银幕上打出的一行 */
+@keyframes subtitle-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+    letter-spacing: 0.4em;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    letter-spacing: 0.1em;
+  }
+}
+
+/* 一行史笔从中间向两侧展开 */
+@keyframes rule-widen {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+/* 「史书写道」下方的那一道墨迹，缓慢洇开 */
+@keyframes ink-wash {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  60% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -621,6 +725,10 @@
   animation: veil-rise 0.6s cubic-bezier(0.16, 0.9, 0.3, 1) both;
 }
 
+@utility animate-bridge-rule {
+  animation: bridge-rule 0.7s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
 @utility animate-curtain-lift {
   animation: curtain-lift 0.9s ease-out 0.55s both;
 }
@@ -633,6 +741,44 @@
   animation: fork-draw 0.85s cubic-bezier(0.16, 0.9, 0.3, 1) both;
 }
 
+@utility animate-scrim-fall {
+  animation: scrim-fall 0.62s ease-out both;
+}
+
+@utility animate-duelist-emerge {
+  animation: duelist-emerge 1.15s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@utility animate-subtitle-rise {
+  animation: subtitle-rise 0.9s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@utility animate-rule-widen {
+  animation: rule-widen 0.9s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@utility animate-ink-wash {
+  animation: ink-wash 1.2s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+/* 他出手：一行一行落下来，别一次全糊在屏幕上 */
+@keyframes report-line {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@utility animate-report-line {
+  animation: report-line 0.38s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scene-drift,
   .fog-sweep,
@@ -641,11 +787,19 @@
   .animate-veil-line,
   .animate-veil-word,
   .animate-veil-rise,
+  .animate-bridge-rule,
   .animate-curtain-lift,
   .animate-ending-rise,
   .animate-fork-draw,
+  .animate-scrim-fall,
+  .animate-duelist-emerge,
+  .animate-subtitle-rise,
+  .animate-rule-widen,
+  .animate-ink-wash,
+  .animate-report-line,
   .animate-float-up,
   .animate-impact-flash,
+  .animate-hit-shake,
   .animate-seal-stamp,
   .animate-ink-bloom,
   .animate-ink-ring,

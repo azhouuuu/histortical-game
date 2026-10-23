@@ -23,7 +23,9 @@ import {
   type GameEvent,
   type ResourceState,
 } from '@/lib/game-data'
-import type { PathKey, RunStats } from '@/lib/endings'
+import type { RunStats } from '@/lib/endings'
+import { RESOURCE_LABEL } from '@/lib/paths'
+import type { ResourceKey } from '@/lib/game-data'
 import { cn } from '@/lib/utils'
 
 type EventSelectProps = {
@@ -103,9 +105,10 @@ export function EventSelect({
     return () => window.removeEventListener('keydown', onKey)
   }, [go, openAt, active])
 
-  const mainPath = (Object.entries(run.paths) as [PathKey, number][]).reduce(
+  /* 打牌推的是哪一维国力，目录页就说哪一维 —— 不再另起一套「政风」说法 */
+  const mainMean = (Object.entries(run.means) as [ResourceKey, number][]).reduce(
     (best, cur) => (cur[1] > best[1] ? cur : best),
-    ['文治', 0] as [PathKey, number],
+    ['weiwang', 0] as [ResourceKey, number],
   )
 
   const activeEvent = items[active]?.event
@@ -225,9 +228,9 @@ export function EventSelect({
       {/* 出牌倾向 */}
       <p className="relative z-20 mx-auto mt-2 flex w-full max-w-[1240px] items-center gap-2 px-4 text-[10px] tracking-[0.2em] text-paper/35 sm:px-8">
         <span className="h-px w-4 bg-paper/20" aria-hidden="true" />
-        {mainPath[1] > 0 ? (
+        {mainMean[1] > 0 ? (
           <>
-            已出 {run.cardsPlayed} 牌 · 施政偏「<span className="text-gold/80">{mainPath[0]}</span>」
+            已出 {run.cardsPlayed} 牌 · 国力偏「<span className="text-gold/80">{RESOURCE_LABEL[mainMean[0]]}</span>」
           </>
         ) : (
           '依史事先后排列 · 左右翻卷'

@@ -188,7 +188,13 @@ export function CardCodex({
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-paper/45">
                   <span>心力 {active.cost}</span>
                   <span aria-hidden="true">·</span>
-                  <span>局势 +{active.momentum}</span>
+                  <span>伤其气力 {active.power ?? 0}</span>
+                  {active.counters?.length ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-gold/75">可破 {active.counters.join('、')}</span>
+                    </>
+                  ) : null}
                   {(Object.entries(active.effects ?? {}) as [ResourceKey, number][]).map(([key, delta]) => (
                     <span key={key}>
                       {resourceLabel(key)} {delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`}

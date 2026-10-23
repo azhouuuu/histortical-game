@@ -10,7 +10,7 @@ import {
   type Dynasty,
   type ResourceState,
 } from '@/lib/game-data'
-import { pathBlurb, pathKeys, type EndingVerdict, type PathKey, type RunStats } from '@/lib/endings'
+import type { EndingVerdict, RunStats } from '@/lib/endings'
 import { cn } from '@/lib/utils'
 import { playSound } from '@/lib/audio'
 import { Seal } from './seal'
@@ -402,7 +402,7 @@ function StageFall({
               ·
             </span>
             <span className="text-[11.5px] tracking-[0.18em] text-paper/68">
-              {run.cardsPlayed} 张牌 · {run.choices} 次决断
+              {run.cardsPlayed} 张牌 · {run.duels} 场对局
             </span>
           </div>
 
@@ -689,7 +689,7 @@ function StageFork({
               </p>
               <p className="mt-2 text-[12.5px] leading-[1.95] text-ink/75 sm:text-[13px]">{verdict.note}</p>
               <p className="mt-auto border-t border-primary/15 pt-2 text-[10px] tracking-[0.1em] text-primary/70">
-                由 {run.cardsPlayed} 张牌 · {run.choices} 次决断写成
+                由 {run.cardsPlayed} 张牌 · {run.duels} 场对局写成
               </p>
               <span
                 aria-hidden="true"
@@ -757,7 +757,8 @@ function StageRecord({
   onMenu: () => void
 }) {
   const [armed, setArmed] = useState(false)
-  const maxPath = Math.max(1, ...pathKeys.map((k) => run.paths[k]))
+  /* 开局基准线用这个人自己的底子，而不是全人物共用的默认值 */
+  const start = character.start ?? initialResources
 
   /* 挂载后再放开条形，让它从开局基准线长出来 */
   useEffect(() => {
@@ -836,12 +837,12 @@ function StageRecord({
           {/* 三项总账：数字滚上来 */}
           <dl className="mt-6 grid max-w-xl grid-cols-3 gap-2.5">
             {[
-              { label: '出牌表现', to: Math.round(verdict.perf * 100), suffix: '%', hint: '每局局势达成度' },
+              { label: '打赢', to: run.wins, suffix: `/${run.duels}`, hint: '其余没能顶住' },
               {
-                label: '史实契合',
-                to: Math.round(verdict.historicalRate * 100),
+                label: '胜率',
+                to: Math.round(verdict.winRate * 100),
                 suffix: '%',
-                hint: `与史相合 ${run.historical}/${run.choices}`,
+                hint: `${run.wins}/${run.duels} 场取胜`,
               },
               { label: '演绎事件', to: run.events, suffix: '', hint: `全传 ${character.events.length} 则` },
             ].map((item, i) => (
@@ -869,7 +870,7 @@ function StageRecord({
             <ul className="mt-3 space-y-2.5">
               {resourcesMeta.map((meta) => {
                 const value = resources[meta.key]
-                const base = initialResources[meta.key]
+                const base = start[meta.key]
                 const delta = value - base
                 const warn = value < 30
                 return (
@@ -912,47 +913,38 @@ function StageRecord({
 
           <section className="rounded-sm border border-ink/18 bg-paper/72 p-4">
             <div className="flex items-baseline justify-between">
-              <p className="text-[10px] tracking-[0.35em] text-ink/50">施 政</p>
-              <p className="text-[10px] text-ink/45">{verdict.pathLabel}</p>
+              <p className="text-[10px] tracking-[0.35em] text-ink/50">判 据</p>
+              <p className="text-[10px] text-ink/45">
+                主导 {verdict.top === 'junli' ? '军力' : verdict.top === 'weiwang' ? '威望' : verdict.top === 'guoku' ? '国库' : '民心'}
+              </p>
             </div>
-            <ul className="mt-3 space-y-2">
-              {pathKeys.map((key: PathKey) => {
-                const count = run.paths[key]
-                const isMain = verdict.mainPath ? key === verdict.mainPath : count > 0 && count === maxPath
-                return (
-                  <li key={key} className="flex items-center gap-2">
-                    <span
-                      className={cn('w-8 shrink-0 text-[11px] tracking-[0.1em]', isMain ? 'text-primary' : 'text-ink/60')}
-                    >
-                      {key}
-                    </span>
-                    <span className="h-[5px] flex-1 overflow-hidden rounded-full bg-ink/12">
-                      <span
-                        className={cn('block h-full rounded-full', isMain ? 'bg-primary/80' : 'bg-ink/25')}
-                        style={{
-                          width: `${armed ? (count / maxPath) * 100 : 0}%`,
-                          transition: 'width 1.05s cubic-bezier(0.16, 0.9, 0.3, 1)',
-                        }}
-                      />
-                    </span>
-                    <span
-                      className={cn(
-                        'w-4 shrink-0 text-right text-[10px] tabular-nums',
-                        isMain ? 'text-primary' : 'text-ink/45',
-                      )}
-                    >
-                      {count}
-                    </span>
-                  </li>
-                )
-              })}
+
+            {/* 三根尺：形状、史实、涨幅 —— 判定只认这三样 */}
+            <dl className="mt-3 grid grid-cols-3 gap-1.5">
+              {[
+                { label: '主导国力', value: resources[verdict.top], hint: '最高的一维' },
+                { label: '胜率', value: `${run.wins}/${run.duels}`, hint: '赢下的场次' },
+                { label: '较开局', value: verdict.rise > 0 ? `+${verdict.rise}` : verdict.rise < 0 ? `−${-verdict.rise}` : '—', hint: '四维均值' },
+              ].map((item) => (
+                <div key={item.label} className="rounded-[2px] border border-ink/12 bg-paper/60 px-1.5 py-2 text-center">
+                  <dt className="text-[9.5px] tracking-[0.12em] text-ink/50">{item.label}</dt>
+                  <dd className="mt-1 font-display text-base leading-none tabular-nums text-ink/85">{item.value}</dd>
+                  <dd className="mt-1 text-[9px] text-ink/40">{item.hint}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <ul className="mt-3 space-y-1.5">
+              {verdict.reasons.slice(0, 3).map((reason, i) => (
+                <li key={i} className="flex gap-2 text-[11px] leading-[1.7] text-ink/65">
+                  <span aria-hidden="true" className="mt-[7px] size-1 shrink-0 rounded-full bg-primary/55" />
+                  <span>{reason}</span>
+                </li>
+              ))}
             </ul>
-            <p className="mt-3 text-[10.5px] leading-[1.7] text-ink/50">
-              {verdict.mainPath
-                ? pathBlurb[verdict.mainPath]
-                : verdict.pathLabel === '未及施政'
-                  ? '一牌未出，史家无从落笔。'
-                  : '诸路并进而无主，国势随事摇摆。'}
+
+            <p className="mt-3 text-[10px] leading-relaxed text-ink/38">
+              国力长成什么形状，决定你是谁；与史相合多少，决定配不配最高那一档。
             </p>
           </section>
         </div>

@@ -1,5 +1,7 @@
 export type Quality = 'low' | 'medium' | 'high'
 
+import type { CardDomain } from './cards'
+
 export type GameSettings = {
   quality: Quality
   frameRate: '30' | '60'
@@ -208,6 +210,9 @@ export type Choice = {
   outcome: string
   /** 抉择后的画面注解，用于结算卡上的小字 */
   aftermath: string
+  /** 走通这条路凭的是哪两维国力：主维在前、旁证在后。
+      缺省时由 effects 推导，见 lib/paths.ts */
+  means?: ResourceKey[]
 }
 
 export type GameEvent = {
@@ -232,6 +237,19 @@ export type CharacterClass = '帝王' | '文臣' | '武将' | '文人'
 
 export const characterClasses: CharacterClass[] = ['帝王', '文臣', '武将', '文人']
 
+/**
+ * 各类人物的气力 —— 这一局的血。
+ *
+ * 帝王与武将扛得住几下，文臣文人的本钱在别处。四维是护甲，
+ * 气力是命；数值标定见 lib/duel.ts 的 DAMAGE_SCALE / ARMOR_SOFT。
+ */
+export const classVigor: Record<CharacterClass, number> = {
+  帝王: 32,
+  武将: 34,
+  文臣: 28,
+  文人: 26,
+}
+
 export type Character = {
   id: string
   dynastyId: string
@@ -246,6 +264,10 @@ export type Character = {
   portrait?: string
   tagline: string
   difficulty: '入门' | '进阶' | '挑战'
+  /** 这个人的起手四维。初始国力是「你的底子」：
+      它决定开局哪条路走得通（主维不到 58 的路是封着的），
+      也是结局页「较开局」那根基准线 */
+  start?: ResourceState
   /** 必须按时间正序排列 —— 解锁依赖顺序 */
   events: GameEvent[]
 }
@@ -368,6 +390,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/wudi.jpg',
     tagline: '以一代人之力，把汉家推到极盛，也推到极疲。',
     difficulty: '挑战',
+    start: { minxin: 58, guoku: 62, junli: 72, weiwang: 66 },
     events: [
       {
         id: 'jianyuan',
@@ -524,6 +547,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/weiqing.jpg',
     tagline: '骑奴出身，七战七捷，从不居功。',
     difficulty: '进阶',
+    start: { minxin: 60, guoku: 55, junli: 76, weiwang: 48 },
     events: [
       {
         id: 'longcheng',
@@ -633,6 +657,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/simaqian.jpg',
     tagline: '忍辱三十年，只为把话说完整。',
     difficulty: '进阶',
+    start: { minxin: 62, guoku: 55, junli: 40, weiwang: 45 },
     events: [
       {
         id: 'liling',
@@ -744,6 +769,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/taizong.jpg',
     tagline: '刀锋与史笔之间，走出一条贞观之路。',
     difficulty: '入门',
+    start: { minxin: 68, guoku: 52, junli: 74, weiwang: 60 },
     events: [
       {
         id: 'xuanwu',
@@ -761,6 +787,7 @@ export const characters: Character[] = [
             title: '伏兵玄武门，先发制人',
             detail: '调遣尉迟敬德、长孙无忌率府兵于玄武门设伏。',
             effects: { junli: -15, weiwang: 20 },
+            means: ['junli', 'weiwang'],
             isHistorical: true,
             outcome: '你于玄武门伏兵，太子与齐王伏诛，三日后被立为太子。',
             aftermath: '宫门血迹未干，晨钟照旧敲响。',
@@ -770,6 +797,7 @@ export const characters: Character[] = [
             title: '上书高祖，请求公断',
             detail: '将太子密谋据实奏报，寄望父皇主持公道。',
             effects: { minxin: 5, weiwang: -12 },
+            means: ['weiwang', 'minxin'],
             isHistorical: false,
             outcome: '高祖犹豫不决，太子一党借机发难，秦王府元气大伤。',
             aftermath: '奏疏留中不发，府中人心离散。',
@@ -779,6 +807,7 @@ export const characters: Character[] = [
             title: '请镇洛阳，避其锋芒',
             detail: '离开长安，坐镇东都，以待时变。',
             effects: { guoku: -8, weiwang: -10 },
+            means: ['guoku', 'weiwang'],
             isHistorical: false,
             outcome: '你远离权力中枢，太子逐步瓦解秦王府势力，局势日渐被动。',
             aftermath: '东都的宫墙很高，长安的消息越来越迟。',
@@ -808,6 +837,7 @@ export const characters: Character[] = [
             title: '单骑临渭，斥退颉利',
             detail: '只带六骑出玄武门，隔水责其背盟，同时许以金帛。',
             effects: { weiwang: 18, guoku: -20 },
+            means: ['weiwang', 'guoku'],
             isHistorical: true,
             outcome: '颉利见你仪容整肃、军容有序，疑有伏兵，遂斩白马盟于便桥而退。',
             aftermath: '白马血入渭水，长安躲过一场浩劫。',
@@ -817,6 +847,7 @@ export const characters: Character[] = [
             title: '闭城固守，待其自退',
             detail: '坚壁清野，不与野战，等草原补给耗尽。',
             effects: { junli: -8, minxin: -6 },
+            means: ['junli', 'guoku'],
             isHistorical: false,
             outcome: '突厥游骑四出劫掠，京畿农事尽废，百姓怨声载道。',
             aftermath: '城门紧闭，城外的麦田被踏成泥。',
@@ -826,6 +857,7 @@ export const characters: Character[] = [
             title: '倾军决战于渭水',
             detail: '尽发关中府兵，与突厥决战于河岸。',
             effects: { junli: -22, weiwang: 8, guoku: -15 },
+            means: ['junli', 'weiwang'],
             isHistorical: false,
             outcome: '血战竟日，虽斩获颇多，但新募之兵折损过半，元气大伤。',
             aftermath: '河水赤了三日，胜也是惨胜。',
@@ -855,6 +887,7 @@ export const characters: Character[] = [
             title: '纳魏征之谏，废分封',
             detail: '罢宗室刺史之权，专任贤能，以科举与考课取士。',
             effects: { minxin: 12, weiwang: 6 },
+            means: ['minxin', 'weiwang'],
             isHistorical: true,
             outcome: '分封之议遂罢。此后二十余年，寒门士子渐入朝堂，贞观之治由此奠基。',
             aftermath: '烛影摇红，一份诏书改写了百年门第。',
@@ -864,6 +897,7 @@ export const characters: Character[] = [
             title: '行分封，屏藩王室',
             detail: '封宗室子弟为世袭刺史，各镇一方。',
             effects: { weiwang: -10, junli: 6 },
+            means: ['weiwang', 'junli'],
             isHistorical: false,
             outcome: '诸王拥兵自重，数年后接连谋逆，朝廷疲于平叛。',
             aftermath: '藩镇的马蹄声，比朝钟更响。',
@@ -873,6 +907,7 @@ export const characters: Character[] = [
             title: '交群臣廷议，暂缓决断',
             detail: '不急于表态，命三省反复廷议。',
             effects: { minxin: -3, guoku: -5 },
+            means: ['weiwang', 'guoku'],
             isHistorical: false,
             outcome: '议而不决逾半年，政务积压，地方观望，朝野渐生懈怠。',
             aftermath: '争论还在继续，案上的文书越堆越高。',
@@ -900,6 +935,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/weizheng.jpg',
     tagline: '以一人之口，为天下人说话。',
     difficulty: '进阶',
+    start: { minxin: 70, guoku: 58, junli: 45, weiwang: 52 },
     events: [
       {
         id: 'luoyang',
@@ -1009,6 +1045,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/lijing.jpg',
     tagline: '三千骑入雪原，一战定北疆。',
     difficulty: '挑战',
+    start: { minxin: 60, guoku: 56, junli: 78, weiwang: 55 },
     events: [
       {
         id: 'yinshan',
@@ -1120,6 +1157,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/renzong.jpg',
     tagline: '四十二年不打仗的皇帝，朝堂上却从不安宁。',
     difficulty: '入门',
+    start: { minxin: 74, guoku: 64, junli: 48, weiwang: 58 },
     events: [
       {
         id: 'qingli',
@@ -1229,6 +1267,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/sushi.jpg',
     tagline: '一生被贬八州，把每一处都写成了故乡。',
     difficulty: '进阶',
+    start: { minxin: 72, guoku: 52, junli: 38, weiwang: 50 },
     events: [
       {
         id: 'wutai',
@@ -1385,6 +1424,7 @@ export const characters: Character[] = [
     portrait: '/images/characters/yuefei.jpg',
     tagline: '撼山易，撼岳家军难。',
     difficulty: '挑战',
+    start: { minxin: 72, guoku: 44, junli: 80, weiwang: 46 },
     events: [
       {
         id: 'yancheng',

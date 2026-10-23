@@ -5,9 +5,12 @@ import { ArrowLeft, ArrowRight, Home, Lock } from 'lucide-react'
 import {
   charactersOfDynasty,
   dynasties,
+  initialResources,
+  resourcesMeta,
   type Character,
   type Dynasty,
 } from '@/lib/game-data'
+import { PATH_FLOOR } from '@/lib/paths'
 import { cn } from '@/lib/utils'
 
 type CharacterSelectProps = {
@@ -285,6 +288,27 @@ function ScreenPanel({
           <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-out group-hover:grid-rows-[1fr]">
             <div className="overflow-hidden">
               <p className="pt-1.5 text-xs leading-relaxed text-paper/65">{character.tagline}</p>
+              {/* 起手四维：这个人的底子。主维够 58 的路才走得通 */}
+              <div className="mt-2 grid grid-cols-4 gap-1.5">
+                {resourcesMeta.map((meta) => {
+                  const value = (character.start ?? initialResources)[meta.key]
+                  const open = value >= PATH_FLOOR
+                  return (
+                    <span key={meta.key} className="flex flex-col gap-0.5">
+                      <span className="text-[9px] tracking-[0.12em] text-paper/38">{meta.label}</span>
+                      <span className={cn('font-display text-[13px] leading-none tabular-nums', open ? 'text-gold/85' : 'text-paper/45')}>
+                        {value}
+                      </span>
+                      <span className="h-[2px] w-full overflow-hidden rounded-full bg-paper/12">
+                        <span
+                          className={cn('block h-full', open ? 'bg-gold/60' : 'bg-paper/30')}
+                          style={{ width: `${value}%` }}
+                        />
+                      </span>
+                    </span>
+                  )
+                })}
+              </div>
             </div>
           </div>
 

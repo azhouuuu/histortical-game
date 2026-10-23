@@ -1,0 +1,255 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { playSound } from '@/lib/audio'
+import { cn } from '@/lib/utils'
+
+const ORDINAL = ['壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖']
+
+/**
+ * 一则结束 → 下一则开演之间的那道接缝。
+ *
+ * 原来的流程是：结算页点「收录」→ 退回择事页 → 自己找到下一则 → 再点开。
+ * 三则本来就短，中间这一趟来回把「一条人物线」切成了三个独立关卡。
+ * 这里改成：收录之后直接接这场过场，把「上一则已录、下一则叫什么」说清楚，
+ * 然后自己走进下一则的开场对白 —— 玩家的手不用再抬起来找按钮。
+ */
+export function ChapterBridge({
+  total,
+  recorded,
+  next,
+  characterName,
+  previousName,
+  note,
+  sound,
+  onDone,
+}: {
+  /** 这一条线共几则 */
+  total: number
+  /** 含本则在内，已经录了几则 */
+  recorded: number
+  /** 下一则；为空表示这条线走完了，接史评 */
+  next?: { index: number; name: string } | null
+  characterName: string
+  previousName: string
+  /** 比如新解锁的记忆卡 */
+  note?: string
+  sound: { muted: boolean; volume: number }
+  onDone: () => void
+}) {
+  const [leaving, setLeaving] = useState(false)
+  /** 刚挂上的半秒不接招：点「收录」的那一下余波别把过场也点掉 */
+  const ready = useRef(false)
+
+  const words = next ? ['史', '笔', '已', '落'] : ['三', '则', '已', '录']
+  const tail = next ? '续演' : '史评'
+  const subject = next ? next.name : characterName
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      ready.current = true
+    }, 460)
+    return () => clearTimeout(id)
+  }, [])
+
+  /* 落笔声起手，印章落下时补一记闷响 */
+  useEffect(() => {
+    playSound('brush', { muted: sound.muted, volume: sound.volume })
+    const id = setTimeout(() => playSound('stamp', { muted: sound.muted, volume: sound.volume }), 760)
+    return () => clearTimeout(id)
+  }, [sound.muted, sound.volume])
+
+  const close = useCallback(() => {
+    if (!ready.current) return
+    setLeaving((prev) => {
+      if (prev) return prev
+      playSound('page', { muted: sound.muted, volume: sound.volume })
+      return true
+    })
+  }, [sound.muted, sound.volume])
+
+  /* 淡出完了才交棒，下一则的开场才不会被硬切出来 */
+  useEffect(() => {
+    if (!leaving) return
+    const id = setTimeout(onDone, 460)
+    return () => clearTimeout(id)
+  }, [leaving, onDone])
+
+  /* 过场不是关卡，没人点也自己走完 */
+  useEffect(() => {
+    const id = setTimeout(close, 2700)
+    return () => clearTimeout(id)
+  }, [close])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        close()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [close])
+
+  return (
+    <div
+      role="dialog"
+      aria-label="章回过渡"
+      aria-live="polite"
+      onClick={close}
+      className={cn(
+        'animate-veil-in fixed inset-0 z-[55] flex cursor-pointer items-center justify-center overflow-hidden bg-ink text-paper transition-opacity duration-[450ms] ease-out',
+        leaving ? 'pointer-events-none opacity-0' : 'opacity-100',
+      )}
+    >
+      {/* 墨色自中缝洇开，和「请做出决策」是同一套底 */}
+      <div
+        aria-hidden="true"
+        className="animate-veil-wash absolute inset-0 bg-[radial-gradient(circle_at_50%_44%,oklch(0.24_0.018_60/0.92)_0%,oklch(0.13_0.011_55/0.72)_40%,oklch(0.08_0.007_50/1)_80%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 opacity-[0.05] [background-image:repeating-linear-gradient(92deg,oklch(0.9_0.02_80/0.5)_0_1px,transparent_1px_6px)]"
+      />
+      {/* 上下压边 */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-24 bg-[linear-gradient(to_bottom,oklch(0.06_0.006_50),transparent)]"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(to_top,oklch(0.06_0.006_50),transparent)]"
+      />
+      <span aria-hidden="true" className="absolute inset-4 border border-paper/10 sm:inset-6" />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden font-display text-[44vmin] leading-none text-paper/[0.018] select-none"
+      >
+        {next ? '续' : '终'}
+      </span>
+      <span
+        aria-hidden="true"
+        className="absolute top-1/2 left-8 hidden -translate-y-1/2 text-[10px] tracking-[0.5em] text-paper/18 [writing-mode:vertical-rl] lg:block"
+      >
+        一 则 一 境
+      </span>
+      <span
+        aria-hidden="true"
+        className="absolute top-1/2 right-8 hidden -translate-y-1/2 text-[10px] tracking-[0.5em] text-paper/18 [writing-mode:vertical-rl] lg:block"
+      >
+        录 而 后 续
+      </span>
+
+      {/* 顶栏：上一则已录 / 第几则 */}
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-7 pt-7 sm:px-10 sm:pt-9">
+        <p
+          className="animate-veil-rise text-[10px] tracking-[0.34em] text-paper/35"
+          style={{ animationDelay: '60ms' }}
+        >
+          {previousName}
+          <span aria-hidden="true" className="mx-2 text-paper/20">
+            ·
+          </span>
+          <span className="text-gold/70">已 录</span>
+        </p>
+        <p
+          className="animate-veil-rise text-[10px] tracking-[0.3em] text-paper/30 tabular-nums"
+          style={{ animationDelay: '120ms' }}
+        >
+          {next ? `第 ${ORDINAL[next.index] ?? next.index + 1} 则` : '终 章'}
+          <span aria-hidden="true" className="mx-1.5 text-paper/15">
+            /
+          </span>共 {ORDINAL[total - 1] ?? total} 则
+        </p>
+      </div>
+
+      {/* 三列竖排，自右向左：史笔已落 / 续演 / 下一则 */}
+      <div className="relative z-10 flex flex-row-reverse items-center justify-center gap-7 px-6 sm:gap-12">
+        <div className="flex flex-col items-center">
+          {words.map((word, i) => (
+            <span
+              key={`${word}-${i}`}
+              className={cn(
+                'animate-veil-word font-display text-[clamp(44px,6vw,88px)] leading-[1.16]',
+                i === words.length - 1
+                  ? 'text-gold drop-shadow-[0_0_26px_oklch(0.74_0.09_80/0.42)]'
+                  : 'text-paper/92',
+              )}
+              style={{ animationDelay: `${140 + i * 80}ms` }}
+            >
+              {word}
+            </span>
+          ))}
+        </div>
+
+        <span
+          aria-hidden="true"
+          className="animate-bridge-rule w-[1.5px] self-stretch origin-top bg-[linear-gradient(to_bottom,transparent,oklch(0.74_0.09_80/0.5),oklch(0.5_0.15_30/0.4),transparent)]"
+          style={{ animationDelay: '420ms' }}
+        />
+
+        <div className="flex flex-col items-center gap-2">
+          <span
+            className="animate-veil-rise text-[11px] tracking-[0.42em] text-paper/40"
+            style={{ animationDelay: '520ms' }}
+          >
+            {tail}
+          </span>
+          <span
+            aria-hidden="true"
+            className="animate-veil-line h-7 w-px bg-[linear-gradient(to_bottom,oklch(0.74_0.09_80/0.45),transparent)]"
+            style={{ animationDelay: '560ms' }}
+          />
+          <div
+            className="animate-veil-rise flex flex-col items-center gap-1 font-display text-[clamp(23px,2.5vw,34px)] leading-[1.3] tracking-[0.24em] text-paper/88"
+            style={{ animationDelay: '600ms' }}
+          >
+            {subject.split('').map((c, i) => (
+              <span key={i}>{c}</span>
+            ))}
+          </div>
+          {/* 落款：印章压在这一列的脚下 */}
+          <span
+            aria-hidden="true"
+            className="animate-seal-stamp mt-2 inline-flex size-10 sm:size-12 items-center justify-center rounded-[2px] border-2 border-primary-foreground/55 bg-primary font-display text-lg leading-none text-primary-foreground shadow-[0_10px_24px_-10px_oklch(0_0_0/0.9)] sm:size-11"
+            style={{ animationDelay: '800ms' }}
+          >
+            {next ? '录' : '终'}
+          </span>
+        </div>
+      </div>
+
+      {/* 底部：三则的进度与去路 */}
+      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-6 pb-8 sm:pb-10">
+        {note && (
+          <span
+            className="animate-veil-rise text-[10px] tracking-[0.26em] text-gold/55"
+            style={{ animationDelay: '1060ms' }}
+          >
+            {note}
+          </span>
+        )}
+        <div className="flex items-center gap-1.5" aria-label={`已录 ${recorded} / ${total}`}>
+          {Array.from({ length: total }).map((_, i) => (
+            <span
+              key={i}
+              className={cn(
+                'h-[4px] rounded-full transition-colors',
+                i < recorded ? 'w-10 bg-gold/70' : i === recorded ? 'w-10 bg-primary/85' : 'w-10 bg-paper/22',
+              )}
+            />
+          ))}
+        </div>
+        <span
+          className="animate-veil-rise flex items-center gap-1 text-[10px] tracking-[0.3em] text-paper/30"
+          style={{ animationDelay: '980ms' }}
+        >
+          {next ? '点击继续' : '点击观史评'}
+          <ChevronRight className="size-3" aria-hidden="true" />
+        </span>
+      </div>
+    </div>
+  )
+}

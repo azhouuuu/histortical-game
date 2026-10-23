@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { ArrowLeft, Layers, Save, Settings } from 'lucide-react'
+import { ArrowLeft, HelpCircle, Layers, Save, Settings } from 'lucide-react'
 import { resourcesMeta, type Character, type ResourceState } from '@/lib/game-data'
 
 type GameHudProps = {
@@ -13,6 +13,10 @@ type GameHudProps = {
   onSave: () => void
   onSettings: () => void
   onCodex?: () => void
+  /** 玩法说明 —— 牌桌右上角那个问号 */
+  onHelp?: () => void
+  /** 牌桌上四维改由护甲条承载，顶栏不再重复一遍 */
+  hideResources?: boolean
 }
 
 export function GameHud({
@@ -24,6 +28,8 @@ export function GameHud({
   onSave,
   onSettings,
   onCodex,
+  onHelp,
+  hideResources,
 }: GameHudProps) {
   return (
     <header className="relative z-20 bg-[linear-gradient(to_bottom,oklch(0.12_0.01_50/0.86)_0%,oklch(0.12_0.01_50/0.55)_55%,transparent_100%)] pb-6">
@@ -55,13 +61,20 @@ export function GameHud({
           </div>
         </div>
 
-        <ul aria-label="国势" className="mx-auto hidden items-center gap-1 lg:flex">
-          {resourcesMeta.map((r) => (
-            <ResourceChip key={r.key} label={r.label} value={resources[r.key]} />
-          ))}
-        </ul>
+        {!hideResources && (
+          <ul aria-label="国势" className="mx-auto hidden items-center gap-1 lg:flex">
+            {resourcesMeta.map((r) => (
+              <ResourceChip key={r.key} label={r.label} value={resources[r.key]} />
+            ))}
+          </ul>
+        )}
 
         <nav aria-label="游戏功能" className="ml-auto flex items-center gap-1.5">
+          {onHelp && (
+            <HudButton label="玩法" onClick={onHelp}>
+              <HelpCircle className="size-4" aria-hidden="true" />
+            </HudButton>
+          )}
           {onCodex && (
             <HudButton label="牌库" onClick={onCodex}>
               <Layers className="size-4" aria-hidden="true" />
@@ -76,11 +89,16 @@ export function GameHud({
         </nav>
       </div>
 
-      <ul aria-label="国势（移动端）" className="mx-auto mt-2 flex max-w-6xl items-center justify-between px-4 lg:hidden">
-        {resourcesMeta.map((r) => (
-          <ResourceChip key={r.key} label={r.label} value={resources[r.key]} compact />
-        ))}
-      </ul>
+      {!hideResources && (
+        <ul
+          aria-label="国势（移动端）"
+          className="mx-auto mt-2 flex max-w-6xl items-center justify-between px-4 lg:hidden"
+        >
+          {resourcesMeta.map((r) => (
+            <ResourceChip key={r.key} label={r.label} value={resources[r.key]} compact />
+          ))}
+        </ul>
+      )}
     </header>
   )
 }

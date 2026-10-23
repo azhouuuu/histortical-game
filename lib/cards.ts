@@ -1,4 +1,5 @@
 import type { Effects } from './game-data'
+import type { IntentKind } from './duel'
 
 /* ─────────────────────────────────────────────
    卡牌系统
@@ -38,6 +39,14 @@ export type PlayCard = {
   starter?: boolean
   /** 额外抽牌 */
   draw?: number
+
+  /* ── 对局用的两件东西 ──
+     牌不再是「把某一维国力推高一点」，而是「这一手怎么使」。
+     power 是它能给对手的气力造成多少伤害，
+     counters 是它能化解哪几类意图。
+     克上了意图，这一手只伤一半 —— 顾了防守就顾不上杀。 */
+  power?: number
+  counters?: IntentKind[]
 }
 
 export const rarityLabel: Record<CardRarity, string> = {
@@ -67,7 +76,7 @@ const hanCards: PlayCard[] = [
     cost: 1,
     momentum: 2,
     effects: { weiwang: 3 },
-    text: '令郡国举孝廉、茂才入朝，威望 +3，局势 +2。',
+    text: '令郡国举孝廉、茂才入朝，威望 +3。',
     lore: '汉代选官以察举为主，孝廉重德行、茂才重才学。武帝后又有太学与考试，选官渐次制度化。',
     era: '西汉',
     dynasty: 'han',
@@ -82,7 +91,7 @@ const hanCards: PlayCard[] = [
     cost: 1,
     momentum: 2,
     effects: { minxin: 4 },
-    text: '减田租、省力役，民心 +4，局势 +2。',
+    text: '减田租、省力役，民心 +4。',
     lore: '汉初田租「十五税一」，文帝时减为「三十税一」，并一度全免田租，是「文景之治」的家底。',
     era: '西汉',
     dynasty: 'han',
@@ -257,7 +266,7 @@ const commonCards: PlayCard[] = [
     cost: 1,
     momentum: 2,
     effects: { junli: 3 },
-    text: '校阅部曲、修缮甲兵，军力 +3，局势 +2。',
+    text: '校阅部曲、修缮甲兵，军力 +3。',
     lore: '「整军经武」出自《左传》，指整顿军队、经营武备，是先秦以来治军的常法。',
     era: '通代',
     starter: true,
@@ -271,7 +280,7 @@ const commonCards: PlayCard[] = [
     cost: 0,
     momentum: 1,
     draw: 1,
-    text: '召集群臣廷议，抽 1 张牌，局势 +1。',
+    text: '召集群臣廷议，抽 1 张牌。',
     lore: '廷议是秦汉以降的朝议制度，重大政令多经公卿集议，既是决策程序，也是责任分担。',
     era: '通代',
     starter: true,
@@ -285,7 +294,7 @@ const commonCards: PlayCard[] = [
     cost: 1,
     momentum: 3,
     effects: { guoku: -2 },
-    text: '厚币结敌之近臣，国库 −2，局势 +3。',
+    text: '厚币结敌之近臣，国库 −2。',
     lore: '《孙子兵法·用间》分「因间、内间、反间、死间、生间」五类，强调先知敌情者胜。',
     era: '先秦',
     starter: true,
@@ -312,7 +321,7 @@ const characterCards: PlayCard[] = [
     cost: 2,
     momentum: 4,
     effects: { junli: 3 },
-    text: '开天策府，自置官属，军力 +3，局势 +4。',
+    text: '开天策府，自置官属，军力 +3。',
     lore: '天策上将府设于武德四年，李世民可自行辟署僚属，形成独立于朝廷的军政班底。',
     era: '唐',
     characterId: 'taizong',
@@ -326,7 +335,7 @@ const characterCards: PlayCard[] = [
     cost: 1,
     momentum: 3,
     effects: { minxin: 3, weiwang: 2 },
-    text: '屈己从谏，民心 +3、威望 +2，局势 +3。',
+    text: '屈己从谏，民心 +3、威望 +2。',
     lore: '「以铜为镜，可以正衣冠；以古为镜，可以知兴替；以人为镜，可以明得失。」——唐太宗悼魏征语。',
     era: '唐',
     characterId: 'taizong',
@@ -354,7 +363,7 @@ const characterCards: PlayCard[] = [
     cost: 1,
     momentum: 3,
     effects: { weiwang: 2, minxin: 2 },
-    text: '面折廷争，威望 +2、民心 +2，局势 +3。',
+    text: '面折廷争，威望 +2、民心 +2。',
     lore: '魏征前后陈谏二百余事，多不留情面。太宗曾怒称「会须杀此田舍翁」，终以国事为重。',
     era: '唐',
     characterId: 'weizheng',
@@ -368,7 +377,7 @@ const characterCards: PlayCard[] = [
     cost: 2,
     momentum: 4,
     effects: { minxin: 4 },
-    text: '上《谏太宗十思疏》，民心 +4，局势 +4。',
+    text: '上《谏太宗十思疏》，民心 +4。',
     lore: '「求木之长者，必固其根本；欲流之远者，必浚其泉源。」《十思疏》是唐代政论文名篇。',
     era: '唐',
     characterId: 'weizheng',
@@ -382,7 +391,7 @@ const characterCards: PlayCard[] = [
     cost: 2,
     momentum: 5,
     effects: { junli: 2 },
-    text: '夜袭阴山，破颉利牙帐，军力 +2，局势 +5。',
+    text: '夜袭阴山，破颉利牙帐，军力 +2。',
     lore: '贞观四年，李靖率轻骑冒雪奇袭阴山，俘颉利可汗，东突厥亡，唐之北疆由此安定。',
     era: '唐',
     characterId: 'lijing',
@@ -396,7 +405,7 @@ const characterCards: PlayCard[] = [
     cost: 1,
     momentum: 3,
     effects: { junli: 3 },
-    text: '以六花阵练兵，军力 +3，局势 +3。',
+    text: '以六花阵练兵，军力 +3。',
     lore: '李靖据诸葛亮八阵法创「六花阵」，强调队形分合与骑兵协同，著有《卫公兵法》。',
     era: '唐',
     characterId: 'lijing',
@@ -412,7 +421,7 @@ const characterCards: PlayCard[] = [
     cost: 2,
     momentum: 5,
     effects: { weiwang: 4, minxin: 2 },
-    text: '令诸侯分地于子弟，威望 +4、民心 +2，局势 +5。',
+    text: '令诸侯分地于子弟，威望 +4、民心 +2。',
     lore: '主父偃献策，元朔二年颁「推恩令」：诸侯王死后封地分给诸子，王国自析，中央不战而削藩。',
     era: '西汉',
     characterId: 'wudi',
@@ -454,7 +463,7 @@ const characterCards: PlayCard[] = [
     cost: 2,
     momentum: 5,
     effects: { junli: 3 },
-    text: '率车骑直捣龙城，军力 +3，局势 +5。',
+    text: '率车骑直捣龙城，军力 +3。',
     lore: '元光六年，卫青出上谷至龙城，为汉匈战争以来首次深入匈奴腹地的胜利。',
     era: '西汉',
     characterId: 'weiqing',
@@ -482,7 +491,7 @@ const characterCards: PlayCard[] = [
     cost: 1,
     momentum: 3,
     effects: { weiwang: 2 },
-    text: '据事直书，不虚美、不隐恶，威望 +2，局势 +3。',
+    text: '据事直书，不虚美、不隐恶，威望 +2。',
     lore: '「究天人之际，通古今之变，成一家之言。」《史记》开创纪传体通史，为二十四史之首。',
     era: '西汉',
     characterId: 'simaqian',
@@ -496,7 +505,7 @@ const characterCards: PlayCard[] = [
     cost: 0,
     momentum: 2,
     draw: 1,
-    text: '遍访故老、网罗旧闻，抽 1 张牌，局势 +2。',
+    text: '遍访故老、网罗旧闻，抽 1 张牌。',
     lore: '司马迁二十岁南游江淮、上会稽、窥九疑，实地考察古迹，是其史料来源之一。',
     era: '西汉',
     characterId: 'simaqian',
@@ -568,7 +577,7 @@ const characterCards: PlayCard[] = [
     cost: 2,
     momentum: 4,
     effects: { minxin: 4 },
-    text: '筑苏堤、浚西湖，民心 +4，局势 +4。',
+    text: '筑苏堤、浚西湖，民心 +4。',
     lore: '元祐年间苏轼知杭州，浚西湖、以葑泥筑堤，即今「苏堤」，兼顾水利与交通。',
     era: '北宋',
     characterId: 'sushi',
@@ -610,7 +619,7 @@ const characterCards: PlayCard[] = [
     cost: 2,
     momentum: 5,
     effects: { junli: 4 },
-    text: '以步制骑，大破拐子马，军力 +4，局势 +5。',
+    text: '以步制骑，大破拐子马，军力 +4。',
     lore: '绍兴十年郾城之战，岳家军以麻扎刀、提刀入阵，破金军「拐子马」，金人叹「撼山易，撼岳家军难」。',
     era: '南宋',
     characterId: 'yuefei',
@@ -631,7 +640,80 @@ const characterCards: PlayCard[] = [
   },
 ]
 
-export const playCards: PlayCard[] = [...generalCards, ...characterCards]
+/* ── 对局的战力与克属 ──
+   牌的定位由两件事决定，缺一不可：
+     · power：这一手能伤他多少气力
+     · counters：能化解哪几类意图（冲阵/断粮/进谗/结党/煽动/固守）
+
+   单克制的牌伤得狠，双克制的牌伤得轻 —— 灵活是要付代价的。
+   否则「哪张都克」的牌会变成唯一正解，其余牌全成废纸。
+
+   克制关系的依据是牌意，不是数值：
+     军事牌正面硬撼冲阵、经济牌管后勤所以克断粮、
+     政治牌克进谗与结党、文化牌安人心所以克煽动。
+     只有用间与奇袭能破固守 —— 敌人缩进壳里，正兵是砸不开的。 */
+const duelStats: Record<string, { power: number; counters: IntentKind[] }> = {
+  /* 汉 */
+  chaju: { power: 6, counters: ['进谗'] },
+  qingyao: { power: 6, counters: ['断粮'] },
+  kaicang: { power: 6, counters: ['煽动'] },
+  tuntian: { power: 10, counters: ['断粮'] },
+  /* 唐 */
+  keju: { power: 6, counters: ['结党'] },
+  fubing: { power: 6, counters: ['冲阵'] },
+  zuyongdiao: { power: 10, counters: ['断粮'] },
+  fengshi: { power: 3, counters: ['进谗'] },
+  /* 宋 */
+  taijian: { power: 4, counters: ['进谗', '结党'] },
+  mubing: { power: 10, counters: ['冲阵'] },
+  jiaozi: { power: 6, counters: ['断粮'] },
+  shuyuan: { power: 6, counters: ['煽动'] },
+  /* 通代 */
+  zhengjun: { power: 6, counters: ['冲阵'] },
+  tingyi: { power: 2, counters: ['进谗', '结党'] },
+  yongjian: { power: 4, counters: ['结党', '固守'] },
+  /* 李世民 */
+  tiance: { power: 11, counters: ['冲阵'] },
+  najian: { power: 7, counters: ['进谗'] },
+  weishui: { power: 8, counters: ['冲阵', '进谗'] },
+  /* 魏征 */
+  fanjian: { power: 7, counters: ['进谗'] },
+  shisi: { power: 8, counters: ['进谗', '煽动'] },
+  /* 李靖 */
+  qixi: { power: 8, counters: ['冲阵', '固守'] },
+  liuhua: { power: 6, counters: ['冲阵'] },
+  /* 刘彻 */
+  tuien: { power: 11, counters: ['结党'] },
+  yantie: { power: 10, counters: ['断粮'] },
+  baichu: { power: 4, counters: ['煽动', '进谗'] },
+  /* 卫青 */
+  cheqi: { power: 11, counters: ['冲阵'] },
+  hetao: { power: 10, counters: ['冲阵'] },
+  /* 司马迁 */
+  bingbi: { power: 7, counters: ['进谗'] },
+  fangyi: { power: 3, counters: ['煽动'] },
+  /* 赵祯 */
+  gongzhi: { power: 7, counters: ['结党', '进谗'] },
+  qingli: { power: 10, counters: ['结党'] },
+  kuanren: { power: 6, counters: ['煽动'] },
+  /* 苏轼 */
+  fengya: { power: 6, counters: ['煽动'] },
+  zhishui: { power: 8, counters: ['断粮', '煽动'] },
+  dongpo: { power: 6, counters: ['断粮'] },
+  /* 岳飞 */
+  lianhe: { power: 6, counters: ['结党'] },
+  yancheng: { power: 12, counters: ['冲阵'] },
+  yuejiajun: { power: 4, counters: ['煽动', '冲阵'] },
+}
+
+export const playCards: PlayCard[] = [...generalCards, ...characterCards].map((card) => {
+  const stats = duelStats[card.id]
+  return {
+    ...card,
+    power: stats?.power ?? Math.max(3, card.cost * 4),
+    counters: stats?.counters ?? [],
+  }
+})
 
 export const cardById = (id: string) => playCards.find((c) => c.id === id)
 

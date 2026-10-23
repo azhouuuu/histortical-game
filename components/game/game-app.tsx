@@ -7,7 +7,9 @@ import { CharacterSelect } from './character-select'
 import { EventSelect } from './event-select'
 import { EventIntro } from './event-intro'
 import { DecisionVeil } from './decision-veil'
+import { ChapterBridge } from './chapter-bridge'
 import { GameScreen, type EventResult } from './game-screen'
+import { DefeatScreen } from './defeat-screen'
 import { EndingScreen } from './ending-screen'
 import { CardCodex } from './card-codex'
 import { SettingsDialog } from './settings-dialog'
@@ -25,6 +27,7 @@ import {
   type Dynasty,
   type GameEvent,
   type GameSettings,
+  type ResourceKey,
   type ResourceState,
   type Effects,
   type SaveSlot,
@@ -37,9 +40,26 @@ import {
   type MemoryCard,
 } from '@/lib/cards'
 import { addEventToRun, emptyRun, judgeEnding, type RunStats } from '@/lib/endings'
+import { fallbackOpponent, opponentOf } from '@/lib/opponents'
 import { goalOf } from '@/lib/gate'
 
-type View = 'menu' | 'dynasties' | 'characters' | 'events' | 'game' | 'ending'
+type View = 'menu' | 'dynasties' | 'characters' | 'events' | 'game' | 'ending' | 'defeat'
+
+/** 败局：这一则没过去，流程在这里停住 */
+type DefeatInfo = {
+  eventIndex: number
+  hp: number
+  maxHp: number
+  /** 你剩下的气力：归零即失手 */
+  vigor: number
+  maxVigor: number
+  /** 本局被磨穿的护甲维，按先后顺序 */
+  broken: ResourceKey[]
+  answered: number
+  taken: number
+  loss: number
+  cards: number
+}
 
 const SAVES_KEY = 'lishi-rensheng:saves'
 const SETTINGS_KEY = 'lishi-rensheng:settings'
@@ -53,10 +73,8 @@ function formatDate(offsetDays = 0) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-function masteryOf(grade: EventResult['grade'], isHistorical: boolean) {
-  if (grade === '上策') return isHistorical ? 95 : 72
-  if (grade === '中策') return isHistorical ? 84 : 58
-  return isHistorical ? 70 : 42
+function masteryOf(won: boolean) {
+  return won ? 92 : 58
 }
 
 function formatNow() {
@@ -74,8 +92,20 @@ export function GameApp() {
   const [introFor, setIntroFor] = useState<number | null>(null)
   /** 对白收束之后、「请做出决策」那一层黑幕 */
   const [veil, setVeil] = useState(false)
+  /** 一则收录之后、下一则开演之前的接缝 */
+  const [bridge, setBridge] = useState<{
+    recorded: number
+    previousName: string
+    note?: string
+    next: { index: number; name: string } | null
+  } | null>(null)
   const [highlight, setHighlight] = useState<number | null>(null)
   const [resources, setResources] = useState<ResourceState>(initialResources)
+  /** 进入当前这一则时的国力 —— 重挑此则要还回去，否则一开局就欠着账 */
+  const [entryResources, setEntryResources] = useState<ResourceState>(initialResources)
+  /** 重挑同一则时用它换 key，让牌桌重新发牌 */
+  const [retryNonce, setRetryNonce] = useState(0)
+  const [defeat, setDefeat] = useState<DefeatInfo | null>(null)
   /** 一条人物线上的累计账：出牌表现、施政倾向、史实契合 */
   const [run, setRun] = useState<RunStats>(emptyRun)
   const [completed, setCompleted] = useState<Record<string, number[]>>({})
@@ -185,11 +215,17 @@ export function GameApp() {
     setDynastyId(next.dynastyId)
     setEventIndex(0)
     setHighlight(null)
-    setResources(initialResources)
+    /* 每个人的起手国力不同：这是他的底子，也是他能走哪几条路的依据 */
+    setResources(next.start ?? initialResources)
+    setEntryResources(next.start ?? initialResources)
+    setDefeat(null)
+    setRetryNonce((n) => n + 1)
     setRun(emptyRun())
     setCompleted((prev) => ({ ...prev, [next.id]: prev[next.id] ?? [] }))
     setPicks((prev) => ({ ...prev, [next.id]: prev[next.id] ?? [] }))
-    setView('events')
+    /* 三则本来就是一条线：择人之后直接开演第一则，不停在目录页 */
+    setIntroFor(0)
+    setView('game')
   }
 
   const openEvent = (index: number) => {
@@ -198,6 +234,9 @@ export function GameApp() {
     setEventIndex(index)
     setVeil(false)
     setIntroFor(index)
+    setEntryResources(resources)
+    setDefeat(null)
+    setRetryNonce((n) => n + 1)
   }
 
   const handleLockedEvent = (event: GameEvent) => {
@@ -230,28 +269,35 @@ export function GameApp() {
     if (!character) return
     const current = character.events[eventIndex]
     const firstClear = !(completed[character.id] ?? []).includes(eventIndex)
+    const won = result.phase === 'won'
+    /* 失手是死局：这一则不收录、不解锁下一则、不进账，只留一张记着教训的记忆卡 */
+    const lost = result.phase === 'lost'
 
-    /* 这一局的账记进人物线：出牌表现、政风、是否合史。
+    /* 这一场的账记进人物线：赢没赢、折了多少国力、化解了几条意图。
        重玩已收录的事件不再重复计入，免得刷分。 */
-    if (firstClear) {
+    if (firstClear && !lost) {
       setRun((prev) =>
         addEventToRun(prev, {
-          momentum: result.momentum,
-          goal: result.goal,
+          eventId: current.id,
+          won,
+          loss: result.loss,
+          answered: result.answered,
           domains: result.played.map((c) => c.domain),
-          isHistorical: result.choice.isHistorical,
           echoes: result.echoes,
         }),
       )
     }
 
-    setCompleted((prev) => {
-      const list = prev[character.id] ?? []
-      return list.includes(eventIndex) ? prev : { ...prev, [character.id]: [...list, eventIndex] }
-    })
+    if (!lost) {
+      setCompleted((prev) => {
+        const list = prev[character.id] ?? []
+        return list.includes(eventIndex) ? prev : { ...prev, [character.id]: [...list, eventIndex] }
+      })
+    }
 
-    /* 记忆卡：事件 + 我的选择 + 真实历史 + 掌握度 */
-    const mastery = masteryOf(result.grade, result.choice.isHistorical)
+    /* 记忆卡：事件 + 我的打法 + 真实历史 + 掌握度。
+       输了也收一张 —— 这一张恰恰是最该重看的。 */
+    const mastery = lost ? 34 : masteryOf(won)
     const memory: MemoryCard = {
       id: `${character.id}-${current.id}`,
       eventId: current.id,
@@ -261,17 +307,36 @@ export function GameApp() {
       characterId: character.id,
       characterName: character.name,
       dynastyName: findDynasty(character.dynastyId)?.fullName ?? '',
-      choiceTitle: result.choice.title,
-      isHistorical: result.choice.isHistorical,
+      choiceTitle: won ? `胜 · ${current.history.choice}` : lost ? '这一则失手' : '僵持未决',
+      isHistorical: won,
       historyChoice: current.history.choice,
       historyResult: current.history.result,
       analysis: current.history.analysis,
-      grade: result.grade,
+      grade: won ? '上策' : result.phase === 'drawn' ? '中策' : '下策',
       mastery,
       createdAt: formatDate(),
       nextReview: formatDate(mastery >= 80 ? 7 : 3),
     }
     setMemories((prev) => [memory, ...prev.filter((m) => m.id !== memory.id)])
+
+    /* 失手：流程到此为止，只能重挑此则或回主界面 */
+    if (lost) {
+      setDefeat({
+        eventIndex,
+        hp: result.hp,
+        maxHp: result.maxHp,
+        vigor: result.vigor,
+        maxVigor: result.maxVigor,
+        broken: result.broken,
+        answered: result.answered,
+        taken: result.taken,
+        loss: result.loss,
+        cards: result.played.length,
+      })
+      playSound('page', sound)
+      setView('defeat')
+      return
+    }
 
     /* 出牌与评价解锁新的可收录卡牌 */
     const pool = cardsOfCharacter(character.id).filter(
@@ -283,16 +348,18 @@ export function GameApp() {
 
     const next = character.events[eventIndex + 1]
     playSound('page', sound)
-    const gainedText = gained.length ? ` · 新卡「${gained.map((c) => c.name).join('」「')}」` : ''
-    if (next) {
-      setHighlight(eventIndex + 1)
-      showToast(`记忆卡已收录${gainedText}；解锁「${next.name}」`)
-      setView('events')
-    } else {
-      setHighlight(null)
-      showToast(`一条人物线走完${gainedText} · 史评已成`)
-      setView('ending')
-    }
+    /* 已经录过几则：本则若先前录过就不再累加 */
+    const list = completed[character.id] ?? []
+    const recorded = list.includes(eventIndex) ? list.length : list.length + 1
+    if (next) setHighlight(eventIndex + 1)
+    else setHighlight(null)
+    /* 不再退回目录页、也不再弹 toast —— 收录的结果交给过场自己说 */
+    setBridge({
+      recorded,
+      previousName: current.name,
+      note: gained.length ? `新卡已录 ·「${gained.map((c) => c.name).join('」「')}」` : undefined,
+      next: next ? { index: eventIndex + 1, name: next.name } : null,
+    })
   }
 
   const deck = useMemo(
@@ -352,9 +419,15 @@ export function GameApp() {
     setHighlight(null)
     setEventIndex(Math.min(snapshot.eventIndex, target.events.length - 1))
     setResources(snapshot.resources)
+    setEntryResources(snapshot.resources)
+    setRetryNonce((n) => n + 1)
+    setDefeat(null)
     setCompleted((prev) => ({ ...prev, [target.id]: snapshot.completed }))
     setPicks((prev) => ({ ...prev, [target.id]: snapshot.picks }))
-    setView('events')
+    /* 读档直接回到那一则的案前，中间不插目录页 */
+    setIntroFor(null)
+    setView('game')
+    setVeil(true)
     showToast(`已读取：${target.events[snapshot.eventIndex]?.name ?? ''}`)
   }
 
@@ -464,15 +537,44 @@ export function GameApp() {
         />
       )}
 
+      {bridge && character && (
+        <ChapterBridge
+          total={character.events.length}
+          recorded={bridge.recorded}
+          previousName={bridge.previousName}
+          note={bridge.note}
+          next={bridge.next}
+          characterName={character.name}
+          sound={sound}
+          onDone={() => {
+            setBridge(null)
+            if (bridge.next) {
+              /* 直接进下一则的开场对白，中间不再回目录 */
+              setEventIndex(bridge.next.index)
+              setIntroFor(bridge.next.index)
+              setView('game')
+              /* 下一则的「开局国力」就是此刻的国力 —— 战败重挑要还到这里 */
+              setEntryResources(resources)
+              setRetryNonce((n) => n + 1)
+            } else {
+              setView('ending')
+            }
+          }}
+        />
+      )}
+
       {view === 'game' && character && (
         <GameScreen
-          key={`${character.id}-${eventIndex}`}
+          key={`${character.id}-${eventIndex}-${retryNonce}`}
           character={character}
           eventIndex={eventIndex}
           event={character.events[eventIndex] ?? character.events[0]}
           nextEventName={character.events[eventIndex + 1]?.name}
           resources={resources}
           deck={deck}
+          opponent={
+            opponentOf((character.events[eventIndex] ?? character.events[0]).id) ?? fallbackOpponent
+          }
           brightness={settings.brightness}
           showHints={settings.historyHints}
           sound={sound}
@@ -493,19 +595,21 @@ export function GameApp() {
         <EndingScreen
           character={character}
           dynasty={dynasty}
-          verdict={judgeEnding(character.id, run, resources)}
+          verdict={judgeEnding(character.id, run, resources, character.start ?? initialResources)}
           resources={resources}
           run={run}
           sound={sound}
           onReplay={() => {
             playSound('confirm', sound)
-            setResources(initialResources)
+            setResources(character.start ?? initialResources)
             setRun(emptyRun())
             setCompleted((prev) => ({ ...prev, [character.id]: [] }))
             setPicks((prev) => ({ ...prev, [character.id]: [] }))
             setEventIndex(0)
-            setHighlight(0)
-            setView('events')
+            setHighlight(null)
+            /* 重落一次：从第一则重新开演，不再回目录 */
+            setIntroFor(0)
+            setView('game')
           }}
           onBack={() => {
             playSound('page', sound)
@@ -513,6 +617,37 @@ export function GameApp() {
           }}
           onMenu={() => {
             playSound('page', sound)
+            setView('menu')
+          }}
+        />
+      )}
+
+      {view === 'defeat' && character && defeat && (
+        <DefeatScreen
+          character={character}
+          dynasty={dynasty}
+          event={character.events[defeat.eventIndex] ?? character.events[0]}
+          opponent={opponentOf((character.events[defeat.eventIndex] ?? character.events[0]).id) ?? fallbackOpponent}
+          resources={resources}
+          tally={defeat}
+          hp={defeat.hp}
+          maxHp={defeat.maxHp}
+          vigor={defeat.vigor}
+          maxVigor={defeat.maxVigor}
+          broken={defeat.broken}
+          sound={sound}
+          onRetry={() => {
+            playSound('confirm', sound)
+            /* 还回这一则开局的国力，再发一次牌 */
+            setResources(entryResources)
+            setDefeat(null)
+            setEventIndex(defeat.eventIndex)
+            setRetryNonce((n) => n + 1)
+            setView('game')
+          }}
+          onMenu={() => {
+            playSound('page', sound)
+            setDefeat(null)
             setView('menu')
           }}
         />
