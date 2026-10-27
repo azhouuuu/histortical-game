@@ -1,23 +1,20 @@
 import type { CardDomain, Grade, PlayCard } from './cards'
-import type { Choice, ResourceKey, ResourceState } from './game-data'
+import type { Choice, FacultyKey, ResourceKey, ResourceState } from './game-data'
 
-/* ── 牌、国力、路：只有一套词 ──
-   之前这里有三套并行的词：卡牌的「军事/政治/经济/文化/外交」、
-   HUD 的「军力/威望/国库/民心」、结局的「武功/富国/权术/文治/怀柔」。
-   玩家要连着翻译两次才能看出「我打的牌 → 我的国力 → 我的结局」。
-   现在全砍掉，只留四维。
+/* ── 牌、六维、路：只有一套词 ──
+   牌的领域直接就是六维之一，不用再翻译一次。
+   落一张牌 = 把某一维推高一点（牌面写的 +N 就是这一维）；
+   一条路 = 用哪两维办这件事（政治×2 + 任一旁证）；
+   成路还得过门槛 —— 主维不够，这条路你根本走不起。 */
 
-   落一张牌 = 把某一维国力推高一点（牌面写的 +N 就是这一维）；
-   一条路 = 用哪两维国力办这件事（军力×2 + 威望×1）；
-   成路还得过门槛——主维国力不够，这条路你根本走不起。 */
-
-/** 卡牌领域 → 四维国力。外交并入威望：盟约与征伐最终都落在「别人服不服你」。 */
-export const domainResource: Record<CardDomain, ResourceKey> = {
-  军事: 'junli',
-  政治: 'weiwang',
-  经济: 'guoku',
-  文化: 'minxin',
-  外交: 'weiwang',
+/** 卡牌领域 → 六维。现在是一对一，留这层是为了将来加牌不牵动别处 */
+export const domainResource: Record<CardDomain, FacultyKey> = {
+  智力: 'zhi',
+  政治: 'zheng',
+  武力: 'wu',
+  统率: 'tong',
+  魅力: 'mei',
+  意志: 'yi',
 }
 
 export const cardResource = (card: PlayCard): ResourceKey => domainResource[card.domain]
@@ -34,8 +31,11 @@ export type Recipe = {
 export const RECIPE_NEED = { primary: 2, secondary: 1 } as const
 export const RECIPE_TOTAL = RECIPE_NEED.primary + RECIPE_NEED.secondary
 
-/** 成路的国力门槛：主维不到这个数，牌凑齐也算不成 */
-export const PATH_FLOOR = 58
+/** 成路的门槛：主维不到这个数，牌凑齐也算不成。
+    四维时代定的是 58（区间 40–80 的中位偏上）；六维跨度拉到 30–98，
+    门槛跟着降到 50 —— 强者处处走得起，弱项就是走不起，
+    这正是「李白不懂军事」应有的样子。 */
+export const PATH_FLOOR = 50
 
 /**
  * 一条路凭的是哪两维国力。
@@ -165,9 +165,11 @@ export function describeMeans(played: PlayCard[]): string {
     .join(' ')
 }
 
-export const RESOURCE_LABEL: Record<ResourceKey, string> = {
-  minxin: '民心',
-  guoku: '国库',
-  junli: '军力',
-  weiwang: '威望',
+export const RESOURCE_LABEL: Record<FacultyKey, string> = {
+  zhi: '智力',
+  zheng: '政治',
+  wu: '武力',
+  tong: '统率',
+  mei: '魅力',
+  yi: '意志',
 }

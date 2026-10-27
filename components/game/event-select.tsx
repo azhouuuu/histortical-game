@@ -105,10 +105,10 @@ export function EventSelect({
     return () => window.removeEventListener('keydown', onKey)
   }, [go, openAt, active])
 
-  /* 打牌推的是哪一维国力，目录页就说哪一维 —— 不再另起一套「政风」说法 */
+  /* 打牌推的是哪一维，目录页就说哪一维 —— 不再另起一套「政风」说法 */
   const mainMean = (Object.entries(run.means) as [ResourceKey, number][]).reduce(
     (best, cur) => (cur[1] > best[1] ? cur : best),
-    ['weiwang', 0] as [ResourceKey, number],
+    ['zheng', 0] as [ResourceKey, number],
   )
 
   const activeEvent = items[active]?.event

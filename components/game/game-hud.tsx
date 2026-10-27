@@ -62,7 +62,7 @@ export function GameHud({
         </div>
 
         {!hideResources && (
-          <ul aria-label="国势" className="mx-auto hidden items-center gap-1 lg:flex">
+          <ul aria-label="六维才具" className="mx-auto hidden items-center gap-1 lg:flex">
             {resourcesMeta.map((r) => (
               <ResourceChip key={r.key} label={r.label} value={resources[r.key]} />
             ))}
@@ -91,7 +91,7 @@ export function GameHud({
 
       {!hideResources && (
         <ul
-          aria-label="国势（移动端）"
+          aria-label="六维才具（移动端）"
           className="mx-auto mt-2 flex max-w-6xl items-center justify-between px-4 lg:hidden"
         >
           {resourcesMeta.map((r) => (

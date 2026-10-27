@@ -46,7 +46,7 @@ export const emptyRun = (): RunStats => ({
   misses: [],
   loss: 0,
   answered: 0,
-  means: { minxin: 0, guoku: 0, junli: 0, weiwang: 0 },
+  means: { zhi: 0, zheng: 0, wu: 0, tong: 0, mei: 0, yi: 0 },
   traits: {},
   chronicle: [],
 })
@@ -94,12 +94,14 @@ export function addEventToRun(
 
 export type EndingId = 'shengshi' | 'baye' | 'quanshu' | 'shoucheng' | 'qingfu'
 
-/** 主导国力 → 结局原型。四维就是四张脸，没有第五套说法 */
+/** 主导才具 → 结局原型。六维就是六张脸，一个人最靠哪一面，结局就往哪边落 */
 const resourceEnding: Record<ResourceKey, EndingId> = {
-  junli: 'baye',
-  weiwang: 'quanshu',
-  guoku: 'shengshi',
-  minxin: 'shengshi',
+  zhi: 'shengshi',
+  zheng: 'quanshu',
+  wu: 'baye',
+  tong: 'shoucheng',
+  mei: 'qingfu',
+  yi: 'qingfu',
 }
 
 export type EndingVerdict = {

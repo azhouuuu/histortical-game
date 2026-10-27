@@ -102,11 +102,12 @@ function cunBi(r: () => number, from: number, to: number) {
 
 /** 题款：每张牌角上一行竖排小字，像画上的款识 */
 const inscriptions: Record<CardDomain, string[]> = {
-  军事: ['关山', '烽燧', '塞下', '行军'],
-  外交: ['远帆', '江海', '使节', '怀远'],
+  武力: ['关山', '烽燧', '塞下', '临阵'],
+  统率: ['辕门', '旌旗', '营垒', '点兵'],
+  智力: ['书卷', '笔砚', '弈局', '识鉴'],
   政治: ['宫阙', '朝仪', '台省', '制诰'],
-  经济: ['仓廪', '阡陌', '漕运', '市易'],
-  文化: ['竹石', '书卷', '笔砚', '文会'],
+  魅力: ['远帆', '江海', '使节', '怀远'],
+  意志: ['孤松', '寒江', '雪夜', '铁石'],
 }
 
 export function CardArt({
@@ -132,7 +133,7 @@ export function CardArt({
      主峰顶天，峰顶落在画面上四分之一处；辅峰低一头，压在另一侧，
      远山横陈在最深处。山占画面下半六七成，天留三成给题款与日轮。
      军事牌的山最高最险，经济、外交压成平缓的丘陵。 */
-  const tall = domain === '军事' ? 1 : domain === '外交' || domain === '经济' ? 0.56 : 0.82
+  const tall = domain === '武力' ? 1 : domain === '魅力' || domain === '统率' ? 0.56 : 0.82
   const mainLeft = d > 0.46
   const mainCx = mainLeft ? 62 + a * 26 : 138 - a * 26
   const mainTop = 112 - (112 - 58) * tall * (0.8 + b * 0.22)
@@ -302,7 +303,7 @@ export function CardArt({
         strokeOpacity={1}
         filter={simple ? undefined : `url(#${uid}-ink)`}
       >
-        {domain === '军事' && variant === 1 && (
+        {domain === '武力' && variant === 1 && (
           <g stroke={ink} fill="none" strokeLinecap="round">
             {/* 营帐：一座穹庐，帐门掀开，帐外斜插两杆矛 */}
             <path d={`M ${fx - 40} ${by + 24} q 0 -34 40 -34 q 40 0 40 34 Z`} fill={ink} opacity="0.2" strokeWidth="1.7" />
@@ -314,7 +315,7 @@ export function CardArt({
           </g>
         )}
 
-        {domain === '军事' && variant === 0 && (
+        {domain === '武力' && variant === 0 && (
           <g stroke={ink} fill="none" strokeLinecap="round" filter={simple ? undefined : `url(#${uid}-bleed)`}>
             <path
               d={`M ${fx - 17} ${by + 26} L ${fx - 10} ${by - 34} L ${fx + 10} ${by - 34} L ${fx + 17} ${by + 26} Z`}
@@ -357,7 +358,7 @@ export function CardArt({
           </g>
         )}
 
-        {domain === '外交' && variant === 1 && (
+        {domain === '魅力' && variant === 1 && (
           <g stroke={ink} fill="none" strokeLinecap="round">
             {/* 驼队西出：一头骆驼、一个牵驼人、远处一座关 */}
             <path d={`M ${fx + 28} ${by + 8} l 0 -15 l 20 0 l 0 15 M ${fx + 30} ${by + 8} l 0 -6 l 16 0 l 0 6`} strokeWidth="1.1" opacity="0.32" />
@@ -377,7 +378,7 @@ export function CardArt({
           </g>
         )}
 
-        {domain === '外交' && variant === 0 && (
+        {domain === '魅力' && variant === 0 && (
           <g stroke={ink} fill="none" strokeLinecap="round" filter={simple ? undefined : `url(#${uid}-bleed)`}>
             <path d={`M ${fx} ${by + 22} L ${fx} ${by - 46}`} strokeWidth="1.8" opacity="0.78" />
             <path d={`M ${fx + 2} ${by - 48} L ${fx + 19} ${by - 4} L ${fx + 2} ${by - 4} Z`} fill={ink} opacity="0.46" strokeWidth="1.2" />
@@ -473,7 +474,7 @@ export function CardArt({
           </g>
         )}
 
-        {domain === '经济' && variant === 1 && (
+        {domain === '统率' && variant === 1 && (
           <g stroke={ink} fill="none" strokeLinecap="round">
             {/* 水田阡陌：几道田埂由近及远收窄，地头一束稻 */}
             <path d={`M ${fx - 62} ${by + 30} q 16 -8 32 0 q 16 8 32 0 q 16 -8 32 0`} strokeWidth="1.2" opacity="0.42" />
@@ -493,7 +494,7 @@ export function CardArt({
           </g>
         )}
 
-        {domain === '经济' && variant === 0 && (
+        {domain === '统率' && variant === 0 && (
           <g stroke={ink} fill="none" strokeLinecap="round" filter={simple ? undefined : `url(#${uid}-bleed)`}>
             <path d={`M ${fx - 21} ${by + 28} L ${fx - 23} ${by - 12} L ${fx + 23} ${by - 12} L ${fx + 21} ${by + 28} Z`} fill={ink} opacity="0.3" />
             <path d={`M ${fx - 36} ${by - 11} L ${fx - 17} ${by - 34} L ${fx + 17} ${by - 34} L ${fx + 36} ${by - 11} Z`} fill={ink} opacity="0.3" />
@@ -517,7 +518,7 @@ export function CardArt({
           </g>
         )}
 
-        {domain === '文化' && variant === 1 && (
+        {domain === '智力' && variant === 1 && (
           <g stroke={ink} fill="none" strokeLinecap="round">
             {/* 书案：一卷摊开的书、一方砚、一支搁着的笔 */}
             <path d={`M ${fx - 48} ${by + 16} q 16 -13 32 0 q 16 -13 32 0`} strokeWidth="1.9" opacity="0.68" />
@@ -533,7 +534,7 @@ export function CardArt({
           </g>
         )}
 
-        {domain === '文化' && variant === 0 && (
+        {domain === '智力' && variant === 0 && (
           <g stroke={ink} fill="none" strokeLinecap="round" filter={simple ? undefined : `url(#${uid}-bleed)`}>
             <path d={`M ${fx + 26} ${by + 34} q -3 -46 2 -74`} strokeWidth="3" opacity="0.69" />
             <path

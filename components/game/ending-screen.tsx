@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookMarked, Home, RotateCcw } from 'lucide-react'
 import {
   initialResources,
+  resourceLabel,
   resourcesMeta,
   type Character,
   type Dynasty,
@@ -915,7 +916,7 @@ function StageRecord({
             <div className="flex items-baseline justify-between">
               <p className="text-[10px] tracking-[0.35em] text-ink/50">判 据</p>
               <p className="text-[10px] text-ink/45">
-                主导 {verdict.top === 'junli' ? '军力' : verdict.top === 'weiwang' ? '威望' : verdict.top === 'guoku' ? '国库' : '民心'}
+                主导 {resourceLabel(verdict.top)}
               </p>
             </div>
 

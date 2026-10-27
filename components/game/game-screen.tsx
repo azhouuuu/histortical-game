@@ -3,8 +3,10 @@
 import Image from 'next/image'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
+  Brain,
   Check,
   ChevronRight,
+  Flag,
   Flame,
   Heart,
   MessageSquare,
@@ -22,11 +24,14 @@ import { playSound } from '@/lib/audio'
 import type { PlayCard } from '@/lib/cards'
 import {
   classVigor,
+  estateLabel,
   resourceLabel,
   resourcesMeta,
   type Character,
   type Choice,
   type Effects,
+  type EstateKey,
+  type EstateState,
   type GameEvent,
   type ResourceKey,
   type ResourceState,
@@ -79,6 +84,8 @@ type GameScreenProps = {
   event: GameEvent
   nextEventName?: string
   resources: ResourceState
+  /** 身外之物：帝王有国库与民心，诗人有诗名 */
+  estate?: EstateState
   deck: PlayCard[]
   opponent: Opponent
   brightness: number
@@ -97,13 +104,15 @@ type GameScreenProps = {
 
 type Floater = { id: number; label: string; delta: number; accent?: boolean; good?: boolean }
 
-/** 六类意图各自的图形。读图标比读两个字快 */
+/** 八类意图各自的图形。读图标比读两个字快 */
 const intentIcon: Record<IntentKind, typeof Swords> = {
   冲阵: Swords,
+  压阵: Flag,
   断粮: Wheat,
   进谗: MessageSquare,
   结党: Users,
   煽动: Flame,
+  攻心: Brain,
   固守: Shield,
 }
 
@@ -140,6 +149,7 @@ export function GameScreen({
   event,
   nextEventName,
   resources,
+  estate,
   deck,
   opponent,
   brightness,
@@ -404,6 +414,7 @@ export function GameScreen({
 
                   <div className="flex min-w-0 flex-1 flex-col">
                     <ArmorRow resources={resources} weak={opponent.weak} />
+                    {estate && Object.keys(estate).length > 0 && <EstateRow estate={estate} />}
 
                     <div className="mb-1 mt-1.5 flex items-center justify-between gap-2">
                       <span className="hidden items-center gap-2 text-[10px] tracking-[0.14em] text-paper/35 md:flex">
@@ -865,22 +876,43 @@ function PlayerCard({
   )
 }
 
-/* ───────────── 四维：你的四层护甲 ───────────── */
+/* ── 身外之物 ──
+   天子有国库与民心，诗人只有诗名。它不进护甲 ——
+   别人打不到你的库房，但你办事要动它，结局也看它。 */
+function EstateRow({ estate }: { estate: EstateState }) {
+  const keys = Object.keys(estate) as EstateKey[]
+  if (keys.length === 0) return null
+  return (
+    <div className="mt-1 flex items-center gap-3 px-0.5" aria-label="身外之物">
+      <span className="shrink-0 text-[9.5px] tracking-[0.28em] text-paper/25">身外</span>
+      {keys.map((key) => (
+        <span key={key} className="flex items-baseline gap-1">
+          <span className="text-[10px] tracking-[0.04em] text-paper/45">{estateLabel(key)}</span>
+          <span className="font-display text-[12px] leading-none tabular-nums text-gold/80">
+            {estate[key] ?? 0}
+          </span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/* ───────────── 六维：你的六层护甲 ───────────── */
 
 /**
- * 四维不是四个装饰数字，是你的护甲。
+ * 六维不是六个装饰数字，是你的护甲。
  *
- * 国力越厚，他这一刀挡下来的越多；某一维被磨到见底，
+ * 这一维越厚，他这一刀挡下来的越多；某一维被磨到见底，
  * 那一维就再挡不住什么，每一刀都直接落在气力上。
  * 他打你的弱点维更狠 —— 所以那一格永远最先薄下去。
  */
 function ArmorRow({ resources, weak }: { resources: ResourceState; weak: ResourceKey }) {
   return (
-    <section aria-label="你的四维护甲" className="flex items-stretch gap-1.5">
+    <section aria-label="你的六维护甲" className="flex items-stretch gap-1.5">
       <span className="hidden shrink-0 items-center text-[9.5px] tracking-[0.3em] text-paper/25 [writing-mode:vertical-rl] sm:flex">
         护甲
       </span>
-      <ul className="grid min-w-0 flex-1 grid-cols-4 gap-1 sm:gap-1.5">
+      <ul className="grid min-w-0 flex-1 grid-cols-3 gap-1 sm:grid-cols-6 sm:gap-1.5">
         {resourcesMeta.map(({ key, label }) => {
           const value = Math.max(0, Math.min(100, resources[key]))
           const isWeak = key === weak
@@ -1251,7 +1283,7 @@ const RULES: { title: string; body: string }[] = [
   },
   {
     title: '你的血',
-    body: '左下角那条气力就是你的命，归零当场失手。他的招先落在国力上：民心、国库、军力、威望是四层护甲，国力越厚挡下的越多，挡不住的才扣气力。',
+    body: '左下角那条气力就是你的命，归零当场失手。他的招先落在你的六维上：智、政、武、统、魅、意各是一层护甲，这一维越厚挡下的越多，挡不住的才扣气力。',
   },
 ]
 

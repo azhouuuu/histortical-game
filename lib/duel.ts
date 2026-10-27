@@ -21,24 +21,29 @@ import type { ResourceKey, ResourceState } from './game-data'
      5. 气力归零，这一则就失手了。某一维被磨到见底，那一维就再挡不住什么
    弱点维：他打这一维更狠（×1.5），护甲磨得也更快。 */
 
-export type IntentKind = '冲阵' | '断粮' | '进谗' | '结党' | '煽动' | '固守'
+export type IntentKind = '冲阵' | '压阵' | '断粮' | '进谗' | '结党' | '煽动' | '攻心' | '固守'
 
-/** 六类意图各自的落点。固守不打人，只回气力，target 仅占位。 */
+/** 七类意图各自的落点 —— 每一维都有人打，六维才都活得起来。
+    固守不打人，只回气力，target 仅占位。 */
 export const intentTarget: Record<IntentKind, ResourceKey> = {
-  冲阵: 'junli',
-  断粮: 'guoku',
-  进谗: 'weiwang',
-  结党: 'weiwang',
-  煽动: 'minxin',
-  固守: 'junli',
+  冲阵: 'wu',
+  压阵: 'tong',
+  断粮: 'yi',
+  进谗: 'zheng',
+  结党: 'zheng',
+  煽动: 'mei',
+  攻心: 'zhi',
+  固守: 'yi',
 }
 
 export const intentTone: Record<IntentKind, string> = {
   冲阵: 'text-rust border-rust/50 bg-rust/10',
+  压阵: 'text-rust border-rust/50 bg-rust/10',
   断粮: 'text-rust border-rust/50 bg-rust/10',
   进谗: 'text-rust border-rust/50 bg-rust/10',
   结党: 'text-rust border-rust/50 bg-rust/10',
   煽动: 'text-rust border-rust/50 bg-rust/10',
+  攻心: 'text-rust border-rust/50 bg-rust/10',
   固守: 'text-ink/70 border-ink/25 bg-ink/5',
 }
 

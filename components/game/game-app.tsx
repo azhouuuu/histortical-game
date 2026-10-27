@@ -20,11 +20,14 @@ import {
   dynasties,
   findCharacter,
   findDynasty,
+  facultyKeys,
   initialResources,
   initialSaves,
   resourcesMeta,
   type Character,
   type Dynasty,
+  type EstateKey,
+  type EstateState,
   type GameEvent,
   type GameSettings,
   type ResourceKey,
@@ -106,6 +109,8 @@ export function GameApp() {
   } | null>(null)
   const [highlight, setHighlight] = useState<number | null>(null)
   const [resources, setResources] = useState<ResourceState>(initialResources)
+  /** 身外之物：帝王有国库与民心，诗人有诗名。没有这一类身份的人就没有这一栏 */
+  const [estate, setEstate] = useState<EstateState>({})
   /** 进入当前这一则时的国力 —— 重挑此则要还回去，否则一开局就欠着账 */
   const [entryResources, setEntryResources] = useState<ResourceState>(initialResources)
   /** 重挑同一则时用它换 key，让牌桌重新发牌 */
@@ -232,9 +237,11 @@ export function GameApp() {
     setTutorial(firstTime)
     setEventIndex(0)
     setHighlight(null)
-    /* 每个人的起手国力不同：这是他的底子，也是他能走哪几条路的依据 */
+    /* 每个人的起手六维不同：这是他的底子，也是他能走哪几条路的依据 */
     setResources(next.start ?? initialResources)
     setEntryResources(next.start ?? initialResources)
+    /* 身外之物同理：天子有国库，诗人只有诗名 */
+    setEstate(next.estate ?? {})
     setDefeat(null)
     setRetryNonce((n) => n + 1)
     setRun(emptyRun())
@@ -269,11 +276,27 @@ export function GameApp() {
   const applyEffects = (effects: Effects) => {
     setResources((prev) => {
       const next = { ...prev }
-      for (const { key } of resourcesMeta) {
+      for (const key of facultyKeys) {
         const delta = effects[key]
         if (delta) next[key] = Math.max(0, Math.min(100, prev[key] + delta))
       }
       return next
+    })
+    /* 身外之物只动这个人真有的那几项 ——
+       一张牌写着「国库 −4」，遇上李白就没有这一栏，跳过，不凭空造一个出来 */
+    setEstate((prev) => {
+      const keys = Object.keys(prev) as EstateKey[]
+      if (keys.length === 0) return prev
+      const next = { ...prev }
+      let touched = false
+      for (const key of keys) {
+        const delta = effects[key]
+        if (delta) {
+          next[key] = Math.max(0, Math.min(100, (prev[key] ?? 0) + delta))
+          touched = true
+        }
+      }
+      return touched ? next : prev
     })
   }
 
@@ -595,6 +618,7 @@ export function GameApp() {
           event={character.events[eventIndex] ?? character.events[0]}
           nextEventName={character.events[eventIndex + 1]?.name}
           resources={resources}
+          estate={estate}
           deck={deck}
           opponent={
             opponentOf((character.events[eventIndex] ?? character.events[0]).id) ?? fallbackOpponent

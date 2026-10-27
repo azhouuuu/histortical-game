@@ -29,7 +29,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '她掌着虎符与相权，要你把新政全收回去。',
     hp: 40,
     breakAt: 11,
-    weak: 'weiwang',
+    weak: 'zheng',
     perTurn: 1,
     intents: [
       it('进谗', 6, '召赵绾、王臧下狱，当面诘问儒术'),
@@ -48,7 +48,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '推恩令要把他的国拆成几块，他正联络诸王。',
     hp: 42,
     breakAt: 12,
-    weak: 'weiwang',
+    weak: 'zheng',
     perTurn: 2,
     intents: [
       it('结党', 7, '遣使联络诸王，共约不奉诏'),
@@ -66,7 +66,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '四十年的功业不肯收手。轮台之诏，是你要按住它。',
     hp: 50,
     breakAt: 14,
-    weak: 'guoku',
+    weak: 'yi',
     perTurn: 2,
     intents: [
       it('冲阵', 8, '复起贰师之师，再征匈奴'),
@@ -87,7 +87,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '四路汉军三路无功，只有你这一支摸到了他的王庭。',
     hp: 40,
     breakAt: 11,
-    weak: 'junli',
+    weak: 'tong',
     perTurn: 2,
     intents: [
       it('冲阵', 8, '纵铁骑冲阵，直取中军'),
@@ -106,7 +106,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '他把王庭迁到瀚海以北，赌你不敢深入。',
     hp: 52,
     breakAt: 15,
-    weak: 'junli',
+    weak: 'tong',
     perTurn: 2,
     intents: [
       it('冲阵', 10, '倾国之众，正面决战'),
@@ -127,7 +127,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '李陵降敌，满朝都在骂他。你只说了一句实话。',
     hp: 43,
     breakAt: 12,
-    weak: 'weiwang',
+    weak: 'zheng',
     perTurn: 2,
     intents: [
       it('进谗', 8, '震怒，谓太史令为叛将游说'),
@@ -145,7 +145,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '受腐刑而活，是为完成那部书。今夜它来问你值不值。',
     hp: 42,
     breakAt: 12,
-    weak: 'minxin',
+    weak: 'yi',
     perTurn: 2,
     intents: [
       it('进谗', 7, '士可杀不可辱 —— 何面目立于世'),
@@ -166,7 +166,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '他在高祖面前说你坏话，也在禁军里安插自己的人。',
     hp: 45,
     breakAt: 13,
-    weak: 'weiwang',
+    weak: 'zheng',
     perTurn: 2,
     intents: [
       it('进谗', 8, '于高祖前进言，谓秦王有异志'),
@@ -185,7 +185,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '二十万骑到了渭水便桥，长安城里只有数万兵。',
     hp: 50,
     breakAt: 14,
-    weak: 'junli',
+    weak: 'tong',
     perTurn: 2,
     intents: [
       it('冲阵', 11, '二十万骑直抵渭水便桥'),
@@ -204,7 +204,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '新朝初立，旧臣不肯让位，朝会上处处掣肘。',
     hp: 42,
     breakAt: 12,
-    weak: 'minxin',
+    weak: 'zhi',
     perTurn: 2,
     intents: [
       it('进谗', 7, '当廷驳议，谓新法扰民'),
@@ -225,7 +225,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '皇帝想修洛阳宫，他在一旁连声说好。你要拦的是这件事。',
     hp: 40,
     breakAt: 11,
-    weak: 'minxin',
+    weak: 'zhi',
     perTurn: 2,
     intents: [
       it('进谗', 7, '于上前进言，谓魏征轻慢君上'),
@@ -243,7 +243,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '天下已治，天子开始听不进话了。你要写的是这件事。',
     hp: 42,
     breakAt: 12,
-    weak: 'minxin',
+    weak: 'yi',
     perTurn: 2,
     intents: [
       it('进谗', 7, '近年纳谏渐少，声色渐多'),
@@ -264,7 +264,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '他遣使请和，实则想拖到开春再走。你看穿了。',
     hp: 46,
     breakAt: 13,
-    weak: 'junli',
+    weak: 'tong',
     perTurn: 2,
     intents: [
       it('冲阵', 10, '集残部于阴山，欲再举'),
@@ -282,7 +282,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '你灭了突厥，如今有人开始问：他为什么这么能打。',
     hp: 43,
     breakAt: 12,
-    weak: 'weiwang',
+    weak: 'zhi',
     perTurn: 2,
     intents: [
       it('进谗', 8, '劾李靖军无纲纪，纵兵掠取'),
@@ -302,7 +302,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '天子身边的人。他要维护的是「谁能接近天子」这条规矩。',
     hp: 42,
     breakAt: 12,
-    weak: 'weiwang',
+    weak: 'mei',
     perTurn: 2,
     intents: [
       it('进谗', 8, '于贵妃前指你诗中「飞燕」为讥讽'),
@@ -320,7 +320,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '你的旧友。他奉诏讨永王，而你正在永王的幕中。',
     hp: 50,
     breakAt: 15,
-    weak: 'junli',
+    weak: 'zheng',
     perTurn: 2,
     intents: [
       it('冲阵', 10, '舟师顺流而下，直取幕府'),
@@ -338,7 +338,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '不是谁要杀你，是这条路太长：病、穷、和一个回不去的地方。',
     hp: 40,
     breakAt: 11,
-    weak: 'guoku',
+    weak: 'yi',
     perTurn: 1,
     intents: [
       it('断粮', 8, '盘缠将尽，驿吏不供'),
@@ -357,7 +357,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '他把天下士子的路修成了一条死巷，然后在巷口贴「野无遗贤」。',
     hp: 46,
     breakAt: 13,
-    weak: 'weiwang',
+    weak: 'zhi',
     perTurn: 2,
     intents: [
       it('进谗', 9, '贺「野无遗贤」，尽黜制举之士'),
@@ -375,7 +375,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '他已占了长安。城里的读书人，他一个一个地授官。',
     hp: 52,
     breakAt: 15,
-    weak: 'junli',
+    weak: 'wu',
     perTurn: 2,
     intents: [
       it('冲阵', 10, '胡骑巡城，搜捕唐臣'),
@@ -393,7 +393,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '它卷走三重茅，也卷走你替自己找的所有借口。',
     hp: 40,
     breakAt: 11,
-    weak: 'guoku',
+    weak: 'yi',
     perTurn: 1,
     intents: [
       it('断粮', 8, '米瓮见底，稚子啼饥'),
@@ -413,7 +413,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '范仲淹要裁他的恩荫，他正在串连台谏。',
     hp: 45,
     breakAt: 13,
-    weak: 'weiwang',
+    weak: 'zheng',
     perTurn: 2,
     intents: [
       it('进谗', 8, '谓范仲淹结党营私'),
@@ -431,7 +431,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '在位三十余年，膝下无子。群臣今夜要你给个交代。',
     hp: 42,
     breakAt: 12,
-    weak: 'minxin',
+    weak: 'yi',
     perTurn: 2,
     intents: [
       it('进谗', 7, '宰相请立宗室子，朕何以对祖宗'),
@@ -452,7 +452,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '他从你的诗里挑出几句，说是讥讽朝政。',
     hp: 49,
     breakAt: 14,
-    weak: 'weiwang',
+    weak: 'zhi',
     perTurn: 2,
     intents: [
       it('进谗', 9, '摘诗中语，谓讥讽朝政'),
@@ -470,7 +470,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '黄州第三年。江上有风月，也有不肯散去的东西。',
     hp: 38,
     breakAt: 10,
-    weak: 'minxin',
+    weak: 'yi',
     perTurn: 1,
     intents: [
       it('进谗', 7, '何罪至此，一贬再贬'),
@@ -488,7 +488,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '他把你贬到儋耳，还叮嘱州县不许给官舍住。',
     hp: 44,
     breakAt: 13,
-    weak: 'minxin',
+    weak: 'zheng',
     perTurn: 2,
     intents: [
       it('进谗', 8, '再贬儋耳，令其不得北归'),
@@ -509,7 +509,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '他的铁浮图还没败过。今日在郾城，与你正面撞上。',
     hp: 52,
     breakAt: 15,
-    weak: 'junli',
+    weak: 'tong',
     perTurn: 2,
     intents: [
       it('冲阵', 11, '以铁浮图正面冲阵'),
@@ -528,7 +528,7 @@ export const opponents: Record<string, Opponent> = {
     brief: '十二道金牌已经在路上。他在朝堂等你自投。',
     hp: 50,
     breakAt: 14,
-    weak: 'weiwang',
+    weak: 'zhi',
     perTurn: 2,
     intents: [
       it('进谗', 10, '于上前进言，谓拥兵自重'),
@@ -551,7 +551,7 @@ export const fallbackOpponent: Opponent = {
   brief: '这一页还没有写定对手，但局面照样压过来。',
   hp: 40,
   breakAt: 11,
-  weak: 'junli',
+  weak: 'tong',
   perTurn: 2,
   intents: [
     it('冲阵', 8, '局势突然收紧，正面压来'),
