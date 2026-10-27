@@ -31,6 +31,7 @@ import {
   type ResourceState,
   type Effects,
   type SaveSlot,
+  type TangPeriod,
 } from '@/lib/game-data'
 import { playSound } from '@/lib/audio'
 import {
@@ -65,6 +66,8 @@ const SAVES_KEY = 'lishi-rensheng:saves'
 const SETTINGS_KEY = 'lishi-rensheng:settings'
 const COLLECTION_KEY = 'lishi-rensheng:cards'
 const MEMORY_KEY = 'lishi-rensheng:memories'
+/** 第一局教学只做一次 —— 做完就不再打扰 */
+const TUTORIAL_KEY = 'lishi-rensheng:tutorial'
 
 function formatDate(offsetDays = 0) {
   const d = new Date()
@@ -86,6 +89,8 @@ function formatNow() {
 export function GameApp() {
   const [view, setView] = useState<View>('menu')
   const [dynastyId, setDynastyId] = useState('tang')
+  /* 唐分四期：择期 → 择人。只做一朝，就得把「期」摆到台面上 */
+  const [period, setPeriod] = useState<TangPeriod>('初唐')
   const [character, setCharacter] = useState<Character | null>(null)
   const [eventIndex, setEventIndex] = useState(0)
   /** 非空时先播这一则的开场过场，播完再进牌局 */
@@ -120,6 +125,8 @@ export function GameApp() {
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [hydrated, setHydrated] = useState(false)
+  /** 第一局：走教学模式（三张手牌、每回合一条意图、三步提示） */
+  const [tutorial, setTutorial] = useState(false)
 
   /* 存档与设置落到本地，刷新后不丢 */
   useEffect(() => {
@@ -203,9 +210,10 @@ export function GameApp() {
 
   /* ── 择朝 → 择人 → 择事 ── */
 
-  const pickDynasty = (next: Dynasty) => {
+  const pickDynasty = (next: Dynasty, nextPeriod: TangPeriod) => {
     playSound('page', sound)
     setDynastyId(next.id)
+    setPeriod(nextPeriod)
     setView('characters')
   }
 
@@ -213,6 +221,15 @@ export function GameApp() {
     playSound('confirm', sound)
     setCharacter(next)
     setDynastyId(next.dynastyId)
+    if (next.period) setPeriod(next.period)
+    /* 第一次玩：这一局是教学局。做完一次就不再出现 */
+    let firstTime = false
+    try {
+      firstTime = !localStorage.getItem(TUTORIAL_KEY)
+    } catch {
+      firstTime = false
+    }
+    setTutorial(firstTime)
     setEventIndex(0)
     setHighlight(null)
     /* 每个人的起手国力不同：这是他的底子，也是他能走哪几条路的依据 */
@@ -267,6 +284,15 @@ export function GameApp() {
 
   const finishEvent = (result: EventResult) => {
     if (!character) return
+    /* 走过一局就算上过课了 —— 下次不再出教学 */
+    if (tutorial) {
+      try {
+        localStorage.setItem(TUTORIAL_KEY, '1')
+      } catch {
+        /* 存不了也不影响这一局 */
+      }
+      setTutorial(false)
+    }
     const current = character.events[eventIndex]
     const firstClear = !(completed[character.id] ?? []).includes(eventIndex)
     const won = result.phase === 'won'
@@ -448,10 +474,11 @@ export function GameApp() {
       {view === 'dynasties' && (
         <DynastySelect
           progress={dynastyProgress}
+          completed={completed}
           onSelect={pickDynasty}
           onLocked={(d) => {
             playSound('loss', sound)
-            showToast(`${d.fullName}篇章正在撰写，敬请期待`)
+            showToast(`${d.fullName}篇章正在撰写 —— 当前专注大唐`)
           }}
           onBack={() => {
             playSound('page', sound)
@@ -463,15 +490,12 @@ export function GameApp() {
       {view === 'characters' && (
         <CharacterSelect
           dynasty={dynasty}
+          period={period}
           completed={completed}
           onSelect={startRun}
-          onDynastyChange={(d) => {
+          onPeriodChange={(p) => {
             playSound('page', sound)
-            setDynastyId(d.id)
-          }}
-          onLockedDynasty={(d) => {
-            playSound('loss', sound)
-            showToast(`${d.fullName}篇章正在撰写，敬请期待`)
+            setPeriod(p)
           }}
           onBack={() => {
             playSound('page', sound)
@@ -578,6 +602,7 @@ export function GameApp() {
           brightness={settings.brightness}
           showHints={settings.historyHints}
           sound={sound}
+          tutorial={tutorial}
           onApply={applyEffects}
           onRecord={recordChoice}
           onContinue={finishEvent}

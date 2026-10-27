@@ -116,7 +116,7 @@ export function EventIntro({ character, event, eventIndex, total, sound, onDone 
     }
     const npc = npcOf(line.who)
     if (!npc) return null
-    return { portrait: npc.portrait, name: npc.name, title: npc.title, isSelf: false }
+    return { portrait: npc.portrait ?? '', name: npc.name, title: npc.title, isSelf: false }
   }, [line, character])
 
   if (speaker?.portrait) {

@@ -80,6 +80,8 @@ export type Opponent = {
 export const DUEL_TURNS = 4
 export const ENERGY_PER_TURN = 3
 export const HAND_SIZE = 5
+/** 教学局的手牌：三张，其中一张必能破他第一手 */
+export const TUTORIAL_HAND = 3
 
 /**
  * 意图伤害 → 国力损耗的换算。
@@ -146,6 +148,8 @@ export type DuelState = {
   /** 本回合已打出的牌 */
   played: PlayCard[]
   phase: DuelPhase
+  /** 教学局：手牌三张、每回合只亮一条意图 */
+  tutorial?: boolean
 }
 
 export type DuelTally = {
@@ -228,9 +232,25 @@ export function startDuel(
   opponent: Opponent,
   deck: PlayCard[],
   vigor = DEFAULT_VIGOR,
+  /** 教学局：只发三张牌、每回合只亮一条意图、气力加厚。
+      第一局不该教人算账，只该让人摸到「读意图 → 出破牌 → 看结果」这个动作 */
+  tutorial = false,
 ): DuelState {
   const pile = shuffle(deck)
-  const hand = pile.splice(0, HAND_SIZE)
+  const foe = tutorial ? { ...opponent, perTurn: 1 as const } : opponent
+  const pending = rollIntents(foe, [], 1)
+
+  let hand: PlayCard[]
+  if (tutorial && pending.length > 0) {
+    /* 三张里必有一张能破这一手 —— 先让他做成一次，再谈代价 */
+    const kind = pending[0].kind
+    const hit = pile.findIndex((c) => (c.counters ?? []).includes(kind))
+    const first = pile.splice(hit >= 0 ? hit : 0, 1)[0]
+    hand = [first, ...pile.splice(0, TUTORIAL_HAND - 1)]
+  } else {
+    hand = pile.splice(0, HAND_SIZE)
+  }
+
   const base: DuelState = {
     turn: 1,
     hp: opponent.hp,
@@ -239,7 +259,7 @@ export function startDuel(
     vigor,
     maxVigor: vigor,
     broken: [],
-    pending: [],
+    pending,
     answered: [],
     energy: ENERGY_PER_TURN,
     hand,
@@ -247,8 +267,9 @@ export function startDuel(
     discard: [],
     played: [],
     phase: 'play',
+    tutorial,
   }
-  return { ...base, pending: rollIntents(opponent, [], 1) }
+  return base
 }
 
 export type PlayOutcome = {
@@ -429,10 +450,14 @@ export function endTurn(
     discard: [...state.discard, ...state.hand],
     hand: [],
   }
-  const refilled = drawTo(advanced, HAND_SIZE)
+  const refilled = drawTo(advanced, state.tutorial ? TUTORIAL_HAND : HAND_SIZE)
   const next: DuelState = {
     ...refilled,
-    pending: rollIntents(opponent, state.pending, state.turn + 1),
+    pending: rollIntents(
+      state.tutorial ? { ...opponent, perTurn: 1 } : opponent,
+      state.pending,
+      state.turn + 1,
+    ),
   }
   return { state: next, resources: nextRes, events, phase: 'play' }
 }

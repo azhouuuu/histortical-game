@@ -16,7 +16,8 @@ export type Npc = {
   name: string
   /** 名条下的小字：官职或身份 */
   title: string
-  portrait: string
+  /** 没有立绘的配角留空 —— 过场会退成主角的立绘压暗，不硬凑一张错的脸 */
+  portrait?: string
 }
 
 export const npcs: Record<string, Npc> = {
@@ -45,6 +46,10 @@ export const npcs: Record<string, Npc> = {
   },
   lishimin: { id: 'lishimin', name: '李世民', title: '大唐天子', portrait: '/images/characters/taizong.jpg' },
   sudinfang: { id: 'sudinfang', name: '苏定方', title: '前锋总管', portrait: '/images/npcs/sudinfang.jpg' },
+  gaolishi: { id: 'gaolishi', name: '高力士', title: '骠骑大将军 · 内侍省' },
+  gaoshi: { id: 'gaoshi', name: '高适', title: '淮南节度使' },
+  lilinpu: { id: 'lilinpu', name: '李林甫', title: '中书令' },
+  anlushan: { id: 'anlushan', name: '安禄山', title: '范阳节度使' },
   /* 宋 */
   fanzhongyan: { id: 'fanzhongyan', name: '范仲淹', title: '参知政事', portrait: '/images/npcs/fanzhongyan.jpg' },
   hanqi: { id: 'hanqi', name: '韩琦', title: '同中书门下平章事', portrait: '/images/npcs/hanqi.jpg' },
@@ -170,6 +175,52 @@ export const intros: Record<string, DialogueLine[]> = {
     { who: 'self', text: '臣请退。' },
     { who: 'lishimin', text: '朕还没说要办你。' },
     { who: 'narrator', text: '等陛下真要办的时候，就晚了。撑得越久，退得越难看。' },
+  ],
+
+  /* ── 唐 · 李白 ── */
+  hanlin: [
+    { who: 'narrator', text: '天宝元年秋，兴庆宫沉香亭。牡丹盛开，乐师捧着金花笺候命。' },
+    { who: 'gaolishi', text: '学士，陛下等着新词。酒醒三分，够不够写三首？' },
+    { who: 'self', text: '酒不必醒。把靴子脱了，我坐着写。' },
+    { who: 'gaolishi', text: '……学士脚下这块地，可不是你踩惯的。' },
+    { who: 'narrator', text: '笺已铺开，殿里几十双眼睛看着。诗要写，靴要脱，一笔下去，往后十年就定了。' },
+  ],
+  yongwang: [
+    { who: 'narrator', text: '至德二载，浔阳江上。永王舟师连樯百里，北岸的讨逆军旗号是高适。' },
+    { who: 'gaoshi', text: '太白，你我在梁宋饮酒那年，谁说过要同游天下？' },
+    { who: 'self', text: '高三十五，你也说过不仕。' },
+    { who: 'gaoshi', text: '我仕了，你也仕了 —— 只是你仕错了人。' },
+    { who: 'narrator', text: '江北鼓声一夜三通。渡过去见他，还是退回庐山，只有这一晚。' },
+  ],
+  yelang: [
+    { who: 'narrator', text: '乾元二年，白帝城下。溯江一年，船中只剩半瓮酒、一箱诗稿。' },
+    { who: 'self', text: '夜郎还有多远？' },
+    { who: 'narrator', text: '无人答。峡里的风把帆吹得鼓起来，前面的水声越来越响。' },
+    { who: 'self', text: '我这一生，写过的山都在身后了。' },
+    { who: 'narrator', text: '赦书还没到。继续上行，还是就在这里停一夜 —— 得你自己定。' },
+  ],
+
+  /* ── 唐 · 杜甫 ── */
+  changan: [
+    { who: 'narrator', text: '天宝六载，中书省外。制举放榜，榜上无一人。' },
+    { who: 'lilinpu', text: '野无遗贤，是圣朝的喜事。杜子美何故还在京中？' },
+    { who: 'self', text: '宰相贺得早。天下士子，都还在门外。' },
+    { who: 'lilinpu', text: '门外风大。回去添件衣裳。' },
+    { who: 'narrator', text: '家中来信说幼子病了。投匦献赋的匣子就在宫门外，走过去要半个时辰。' },
+  ],
+  chunwang: [
+    { who: 'narrator', text: '至德二载三月，长安。城头换了大燕的旗，坊市里贴着授官的榜。' },
+    { who: 'anlushan', text: '听说你诗写得好。给我写一首，官就有了。' },
+    { who: 'self', text: '我的诗，写的是这座城原来的样子。' },
+    { who: 'anlushan', text: '城已经是我的了。诗，也可以是。' },
+    { who: 'narrator', text: '城外就是凤翔行在，中间隔着胡骑的巡哨。今夜出城，还是明日受官。' },
+  ],
+  caotang: [
+    { who: 'narrator', text: '上元二年秋，成都草堂。风卷走三重茅，雨脚如麻，屋漏无干处。' },
+    { who: 'self', text: '南村的孩子抱走了茅草，我喊不住。' },
+    { who: 'narrator', text: '案上还有半张纸，够写一首诗；米瓮里有半升米，够吃两日。' },
+    { who: 'self', text: '娇儿恶卧踏里裂。这屋子，明日还得修。' },
+    { who: 'narrator', text: '修屋要钱，写诗不换钱。天亮之前，得先决定哪一个。' },
   ],
 
   /* ── 宋 · 赵祯 ── */

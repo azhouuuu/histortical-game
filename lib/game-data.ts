@@ -233,21 +233,67 @@ export type GameEvent = {
   }
 }
 
-export type CharacterClass = '帝王' | '文臣' | '武将' | '文人'
+export type CharacterClass = '帝王' | '文臣' | '武将' | '文人' | '诗人'
 
-export const characterClasses: CharacterClass[] = ['帝王', '文臣', '武将', '文人']
+export const characterClasses: CharacterClass[] = ['帝王', '文臣', '武将', '文人', '诗人']
 
 /**
  * 各类人物的气力 —— 这一局的血。
  *
  * 帝王与武将扛得住几下，文臣文人的本钱在别处。四维是护甲，
  * 气力是命；数值标定见 lib/duel.ts 的 DAMAGE_SCALE / ARMOR_SOFT。
+ * 诗人比文人更脆一分：他们的战场不在朝堂，输赢也不全由刀兵定。
  */
 export const classVigor: Record<CharacterClass, number> = {
   帝王: 32,
   武将: 34,
   文臣: 28,
   文人: 26,
+  诗人: 26,
+}
+
+/* ── 唐分四期 ──
+   一个朝代做深，就不能只摆三个人。初唐的刀兵、盛唐的诗酒、
+   中唐的藩镇、晚唐的残照，是四段气质完全不同的局。
+   分期写在人物身上，择朝页按四条长卷铺开。 */
+export type TangPeriod = '初唐' | '盛唐' | '中唐' | '晚唐'
+
+export const tangPeriods: TangPeriod[] = ['初唐', '盛唐', '中唐', '晚唐']
+
+export type PeriodInfo = {
+  name: TangPeriod
+  years: string
+  /** 一句话气质 */
+  tagline: string
+  /** 这一期在讲什么 —— 择朝页长卷上的一句说明 */
+  brief: string
+}
+
+export const tangPeriodInfo: Record<TangPeriod, PeriodInfo> = {
+  初唐: {
+    name: '初唐',
+    years: '618 — 712',
+    tagline: '刀锋未冷，制度方立。',
+    brief: '玄武门的血还没干，渭水对岸的马蹄已到。开国者要在刀与笔之间，把「唐」这个字立住。',
+  },
+  盛唐: {
+    name: '盛唐',
+    years: '712 — 762',
+    tagline: '九天阊阖开宫殿。',
+    brief: '万国衣冠拜冕旒，也是诗人最敢说大话的年月。盛世的光越亮，它的裂缝就越不容易被看见。',
+  },
+  中唐: {
+    name: '中唐',
+    years: '762 — 835',
+    tagline: '疮痍未复，藩镇渐骄。',
+    brief: '安史之后，朝廷还在，天下已不是原来那个天下。征税、削藩、养兵，每一项都在向百姓要东西。',
+  },
+  晚唐: {
+    name: '晚唐',
+    years: '835 — 907',
+    tagline: '夕阳无限好，只是近黄昏。',
+    brief: '甘露之变后，宦官执刀，党争未歇。有人在等一场雨，有人已经开始写挽歌。',
+  },
 }
 
 export type Character = {
@@ -255,6 +301,8 @@ export type Character = {
   dynastyId: string
   name: string
   className: CharacterClass
+  /** 唐分四期。择朝页按这一条排长卷，择人页按期分组 */
+  period?: TangPeriod
   title: string
   era: string
   /** 生卒年 */
@@ -294,6 +342,8 @@ export type Dynasty = {
   /** 画的主体在左侧时镜向，把亭台让到压墨少的一侧 */
   flip?: boolean
   available: boolean
+  /** 当前主攻的朝代。择朝页只把这一个铺开，其余收进「后续卷」 */
+  primary?: boolean
 }
 
 export const dynasties: Dynasty[] = [
@@ -322,7 +372,7 @@ export const dynasties: Dynasty[] = [
     glow: 'radial-gradient(ellipse at 50% 28%, oklch(0.34 0.06 45 / 0.95) 0%, oklch(0.15 0.012 45 / 0.98) 78%)',
     image: '/images/dynasty-han.jpg',
     focus: '50% 66%',
-    available: true,
+    available: false,
   },
   {
     id: 'tang',
@@ -330,13 +380,14 @@ export const dynasties: Dynasty[] = [
     fullName: '大唐',
     years: '618 — 907',
     tagline: '九天阊阖开宫殿，万国衣冠拜冕旒。',
-    description: '胡汉交融、门阀未散，贞观与开元之间，是帝王与谏臣互相拉扯的时代。',
+    description: '初唐的刀兵、盛唐的诗酒、中唐的藩镇、晚唐的残照 —— 一个朝代，四副面孔。',
     accent: 'oklch(0.76 0.1 82)',
     glow: 'radial-gradient(ellipse at 50% 28%, oklch(0.36 0.05 70 / 0.95) 0%, oklch(0.16 0.012 60 / 0.98) 78%)',
     image: '/images/dynasty-tang.jpg',
     focus: '50% 56%',
     flip: true,
     available: true,
+    primary: true,
   },
   {
     id: 'song',
@@ -350,7 +401,7 @@ export const dynasties: Dynasty[] = [
     image: '/images/dynasty-song.jpg',
     focus: '50% 58%',
     flip: true,
-    available: true,
+    available: false,
   },
   {
     id: 'ming',
@@ -371,6 +422,27 @@ export const findDynasty = (id: string) => dynasties.find((d) => d.id === id)
 
 export const charactersOfDynasty = (dynastyId: string) =>
   characters.filter((c) => c.dynastyId === dynastyId)
+
+/** 当前主攻的朝代 —— 择朝页只铺开这一个 */
+export const primaryDynasty = () => dynasties.find((d) => d.primary) ?? dynasties[0]
+
+/** 还没铺开的朝代，收进「后续卷」 */
+export const laterDynasties = () => dynasties.filter((d) => d.id !== primaryDynasty().id)
+
+export const charactersOfPeriod = (dynastyId: string, period: TangPeriod) =>
+  characters.filter((c) => c.dynastyId === dynastyId && c.period === period)
+
+/** 某一期的人物总数与已完成事件数，用于长卷上的进度 */
+export const periodProgress = (
+  dynastyId: string,
+  period: TangPeriod,
+  completed: Record<string, number[]>,
+) => {
+  const roster = charactersOfPeriod(dynastyId, period)
+  const total = roster.reduce((n, c) => n + c.events.length, 0)
+  const done = roster.reduce((n, c) => n + (completed[c.id]?.length ?? 0), 0)
+  return { people: roster.length, total, done }
+}
 
 export const findCharacter = (id: string) => characters.find((c) => c.id === id)
 
@@ -762,6 +834,7 @@ export const characters: Character[] = [
     dynastyId: 'tang',
     name: '李世民',
     className: '帝王',
+    period: '初唐',
     title: '秦王 · 天策上将',
     era: '隋末 · 唐初',
     lifespan: '598 — 649',
@@ -928,6 +1001,7 @@ export const characters: Character[] = [
     dynastyId: 'tang',
     name: '魏征',
     className: '文臣',
+    period: '初唐',
     title: '谏议大夫 · 郑国公',
     era: '贞观年间',
     lifespan: '580 — 643',
@@ -1038,6 +1112,7 @@ export const characters: Character[] = [
     dynastyId: 'tang',
     name: '李靖',
     className: '武将',
+    period: '初唐',
     title: '兵部尚书 · 卫国公',
     era: '贞观年间',
     lifespan: '571 — 649',
@@ -1139,6 +1214,340 @@ export const characters: Character[] = [
             '李靖灭突厥后屡遭弹劾，遂阖门自守、谢绝宾客，只与亲故论兵。太宗知其忠，终不加罪，图形凌烟阁。',
           analysis:
             '唐初功臣多不得善终，李靖以「主动退场」换安全。这不是怯懦，而是对权力结构的清醒判断 —— 功高震主时，退比进难。',
+        },
+      },
+    ],
+  },
+  {
+    id: 'libai',
+    dynastyId: 'tang',
+    name: '李白',
+    className: '诗人',
+    period: '盛唐',
+    title: '翰林供奉 · 青莲居士',
+    era: '开元 — 宝应',
+    lifespan: '701 — 762',
+    seal: '白',
+    portrait: '/images/characters/libai.jpg',
+    tagline: '天子呼来不上船，自称臣是酒中仙。',
+    difficulty: '进阶',
+    start: { minxin: 62, guoku: 40, junli: 30, weiwang: 76 },
+    events: [
+      {
+        id: 'hanlin',
+        name: '供奉翰林',
+        year: 742,
+        era: '天宝元年 · 公元 742 年',
+        type: '主线',
+        difficulty: 2,
+        scene: palaceHall,
+        description:
+          '你奉诏入京，天子降辇步迎，亲手调羹。沉香亭畔牡丹正开，乐师捧着金花笺等你落笔；殿角站着高力士，他的靴子擦得能照见人影。这一首诗，写的是花，也是往后十年的路。',
+        choices: [
+          {
+            id: 'a',
+            title: '醉中挥笔，命力士脱靴',
+            detail: '趁着酒意写下《清平调》三首，把脚伸到权宦面前。',
+            effects: { weiwang: 18, minxin: 8 },
+            means: ['weiwang', 'minxin'],
+            isHistorical: true,
+            outcome: '三首诗落纸，天子击节，贵妃捧砚。长安一夜传遍「谪仙人」，高力士的靴子也脱了 —— 仇，就此结下。',
+            aftermath: '墨迹未干，殿外已有人在记这笔账。',
+          },
+          {
+            id: 'b',
+            title: '谨守礼数，先结朝贵',
+            detail: '诗照写，人不得罪；散了席去拜会宰相与诸王。',
+            effects: { weiwang: 6, guoku: 5 },
+            means: ['weiwang', 'guoku'],
+            isHistorical: false,
+            outcome: '你在翰林院站稳了脚，诏书一道接一道；只是笔下那些句子，越来越像替别人写的。',
+            aftermath: '俸禄不薄，酒却不如从前好喝。',
+          },
+          {
+            id: 'c',
+            title: '上书辞官，还山放歌',
+            detail: '这身翰林袍不合身，请放我还江湖。',
+            effects: { minxin: 12, weiwang: -10 },
+            means: ['minxin', 'weiwang'],
+            isHistorical: false,
+            outcome: '你挂冠而去，士林传为高致；天子那边，只留一句「此人固穷相」。',
+            aftermath: '出长安那日，城门口有人在等你喝酒。',
+          },
+        ],
+        history: {
+          choice: '醉中挥笔，命力士脱靴',
+          result:
+            '天宝元年，李白经玉真公主与贺知章荐举入京，玄宗命供奉翰林。相传他曾醉中令高力士脱靴，高力士深以为耻，后在杨贵妃面前指其《清平调》「借问汉宫谁得似，可怜飞燕倚新妆」为讥讽，李白遂见疏，天宝三载赐金放还。',
+          analysis:
+            '翰林供奉是文学侍从，不是宰相。李白真正的困境不在才华，而在身份 —— 他要的是「申管晏之谈，谋帝王之术」，朝廷给的却是写歌词的位置。得罪高力士只是导火索，结构性错位才是原因。',
+        },
+      },
+      {
+        id: 'yongwang',
+        name: '永王东巡',
+        year: 757,
+        era: '至德二载 · 公元 757 年',
+        type: 'Boss',
+        difficulty: 3,
+        scene: nightRaid,
+        description:
+          '安史乱起，两京陷落。永王李璘以勤王之名起兵江陵，三次遣使请你入幕。江上战船连绵百里，幕中人人说这是再造唐室的功业；而北边，肃宗已命高适为淮南节度使，讨伐的诏书正在路上。高适是你的旧友。',
+        choices: [
+          {
+            id: 'a',
+            title: '入永王幕府，作《东巡歌》',
+            detail: '「但用东山谢安石，为君谈笑静胡沙」—— 你以为这是报国的机会。',
+            effects: { junli: 10, weiwang: -18 },
+            means: ['junli', 'weiwang'],
+            isHistorical: true,
+            outcome: '永王兵败身死，你系于浔阳狱，按律当斩；郭子仪以官爵赎你，改为流放夜郎。',
+            aftermath: '狱中的月光，比江上的更冷。',
+          },
+          {
+            id: 'b',
+            title: '拒聘不出，避居庐山',
+            detail: '乱世里最稳的活法，是不站队。',
+            effects: { weiwang: 8, minxin: 5 },
+            means: ['weiwang', 'minxin'],
+            isHistorical: false,
+            outcome: '永王数次来请，你只在屏风后推说病重。乱平之后，无人追究，山中的酒照旧温热。',
+            aftermath: '屏风外的马蹄声远去，你听见自己松了口气。',
+          },
+          {
+            id: 'c',
+            title: '上书肃宗，自陈心迹',
+            detail: '把话摊在明面上：我只想杀贼，不想附逆。',
+            effects: { weiwang: 10, guoku: -6 },
+            means: ['weiwang', 'guoku'],
+            isHistorical: false,
+            outcome: '奏疏递上去，朝廷半信半疑，命你暂居幕外候旨。你既没立功，也没获罪。',
+            aftermath: '驿站的灯下，你把那十一首诗又读了一遍。',
+          },
+        ],
+        history: {
+          choice: '入永王幕府，作《东巡歌》',
+          result:
+            '至德元载十二月，永王李璘引舟师东下，李白入其幕，作《永王东巡歌》十一首。次年永王为高适、李成式所败，死于大庾岭。李白坐罪下浔阳狱，赖郭子仪、宋若思营救，免死长流夜郎。',
+          analysis:
+            '《东巡歌》里「南风一扫胡尘静，西入长安到日边」写得光明正大，问题在于他把「勤王」当成了所有人的共识 —— 而在肃宗眼里，永王的舟师就是另一支叛军。政治判断的失误，比诗才更决定命运。',
+        },
+      },
+      {
+        id: 'yelang',
+        name: '夜郎遇赦',
+        year: 759,
+        era: '乾元二年 · 公元 759 年',
+        type: '精英',
+        difficulty: 2,
+        scene: riverMist,
+        description:
+          '流放夜郎，溯江而上已一年有余。船到白帝城下，驿使送来一纸赦书：关中大旱，改元大赦，死罪从流、流以下悉放。同船的人跪下来哭。江面忽然宽了，前面是三峡，后面是长安。',
+        choices: [
+          {
+            id: 'a',
+            title: '即日放舟东下',
+            detail: '「朝辞白帝彩云间，千里江陵一日还。」',
+            effects: { minxin: 16, weiwang: 10 },
+            means: ['minxin', 'weiwang'],
+            isHistorical: true,
+            outcome: '轻舟顺流，一日千里。这首诗后来传遍天下 —— 人们记住的不是你受过的冤，是你出峡那天的痛快。',
+            aftermath: '两岸猿声不住，船头已经能看见江陵的灯火。',
+          },
+          {
+            id: 'b',
+            title: '折返长安，请雪冤名',
+            detail: '赦是赦了，可「附逆」两个字还写在纸上。',
+            effects: { weiwang: -6, guoku: -10 },
+            means: ['weiwang', 'guoku'],
+            isHistorical: false,
+            outcome: '你回京奔走三年，无人肯为你翻这桩旧案。盘缠耗尽，只带回一身风霜。',
+            aftermath: '长安的城门还是那样高，只是再没人替你开。',
+          },
+          {
+            id: 'c',
+            title: '隐于当涂，不复出仕',
+            detail: '把剑挂上墙，就此寄居族叔李阳冰处。',
+            effects: { minxin: 6, weiwang: -5 },
+            means: ['minxin', 'weiwang'],
+            isHistorical: false,
+            outcome: '当涂的山水养人，酒还是照喝。三年后你病逝于此，留下手稿千卷，无人整理。',
+            aftermath: '窗外青山如旧，案上诗稿积了薄灰。',
+          },
+        ],
+        history: {
+          choice: '即日放舟东下',
+          result:
+            '乾元二年春，朝廷以关中大旱大赦天下。李白行至白帝城遇赦，即放舟东下，作《早发白帝城》。此后往来于江夏、寻阳、宣城之间，依族叔李阳冰于当涂，宝应元年病逝，年六十二。',
+          analysis:
+            '《早发白帝城》常被读成写景名篇，其实通篇是「脱罪」的轻快：彩云、猿声、万重山，都是压在身后的东西。李白的晚年并不体面，但这一首把绝境写成了顺流 —— 这是他最了不起的地方。',
+        },
+      },
+    ],
+  },
+  {
+    id: 'dufu',
+    dynastyId: 'tang',
+    name: '杜甫',
+    className: '诗人',
+    period: '盛唐',
+    title: '左拾遗 · 少陵野老',
+    era: '开元 — 大历',
+    lifespan: '712 — 770',
+    seal: '甫',
+    portrait: '/images/characters/dufu.jpg',
+    tagline: '安得广厦千万间，大庇天下寒士俱欢颜。',
+    difficulty: '挑战',
+    start: { minxin: 74, guoku: 34, junli: 26, weiwang: 54 },
+    events: [
+      {
+        id: 'changan',
+        name: '困守长安',
+        year: 747,
+        era: '天宝六载 · 公元 747 年',
+        type: '主线',
+        difficulty: 2,
+        scene: palaceFlank,
+        description:
+          '你三十五六岁，客居长安已近十年。今年制举，天子诏「有一艺者皆得诣京师」，你与天下士子同赴考场。放榜那日，宰相李林甫上表贺「野无遗贤」—— 一个也没录取。家中来信说，幼子已经饿病了。',
+        choices: [
+          {
+            id: 'a',
+            title: '再献《三大礼赋》',
+            detail: '投匦献赋，让天子亲自看见你的字。',
+            effects: { weiwang: 12, guoku: -8 },
+            means: ['weiwang', 'guoku'],
+            isHistorical: true,
+            outcome: '玄宗奇之，命待制集贤院，命宰相试文章 —— 然后就没有下文了。你又等了四年，才得到一个看管兵甲器杖的从九品小官。',
+            aftermath: '集贤院的门开着，只是没人叫你进去。',
+          },
+          {
+            id: 'b',
+            title: '投诗权贵，求其一荐',
+            detail: '「朝扣富儿门，暮随肥马尘。」',
+            effects: { weiwang: 6, minxin: -8 },
+            means: ['weiwang', 'minxin'],
+            isHistorical: false,
+            outcome: '诗送到了，酒也喝了，荐书始终没下来。你学会了在宴席上笑，回家对着墙壁发呆。',
+            aftermath: '靴底的泥，比诗稿更厚。',
+          },
+          {
+            id: 'c',
+            title: '携家离京，另寻生路',
+            detail: '长安米贵，不如去洛阳、去秦州。',
+            effects: { minxin: 14, guoku: -10 },
+            means: ['minxin', 'guoku'],
+            isHistorical: false,
+            outcome: '你带着家小离开关中，在奉先寄居亲戚。日子清苦，却第一次睡了个整觉。',
+            aftermath: '驴背上的孩子问：长安还回去么。',
+          },
+        ],
+        history: {
+          choice: '再献《三大礼赋》',
+          result:
+            '天宝六载制举，李林甫以「野无遗贤」贺，无一人中第。天宝十载，杜甫献《朝献太清宫》《朝享太庙》《有事于南郊》三赋，玄宗奇之，命待制集贤院。天宝十四载，始授河西尉，不拜，改右卫率府兵曹参军。',
+          analysis:
+            '「野无遗贤」四个字，是唐代科举最著名的一次集体落榜。杜甫的应对不是抗争，而是继续投递 —— 这既是执着，也是当时寒门士子仅有的通道。他的伟大不来自仕途，而来自这十年里看见的东西。',
+        },
+      },
+      {
+        id: 'chunwang',
+        name: '春望',
+        year: 757,
+        era: '至德二载 · 公元 757 年',
+        type: 'Boss',
+        difficulty: 3,
+        scene: dawnGate,
+        description:
+          '长安陷落已半年。你被叛军俘获，因官小未被囚禁，困在城中。三月，草木深得能没过人；你站在曲江边，听见远处胡笳，家里捎不来一封信。凤翔那边，肃宗的新朝廷正在收拢人心 —— 逃出去，是投奔；留下来，是活着。',
+        choices: [
+          {
+            id: 'a',
+            title: '冒险出逃，奔凤翔行在',
+            detail: '换一身破衣，从金光门隙出城，昼伏夜行。',
+            effects: { weiwang: 18, junli: -10 },
+            means: ['weiwang', 'junli'],
+            isHistorical: true,
+            outcome: '你抵达凤翔，麻鞋见天子，衣袖露两肘。肃宗授你左拾遗 —— 一个能说话的位置。',
+            aftermath: '官袍是新的，脚上的伤还没好。',
+          },
+          {
+            id: 'b',
+            title: '受伪职，苟全性命',
+            detail: '叛军正在授官，签个名就能活下去。',
+            effects: { junli: 6, weiwang: -22 },
+            means: ['junli', 'weiwang'],
+            isHistorical: false,
+            outcome: '官职有了，粮也够吃。乱平之后，你被列入「受伪官」的名册，终身不得重用。',
+            aftermath: '名册上的墨很浓，擦不掉。',
+          },
+          {
+            id: 'c',
+            title: '隐匿民间，教书度日',
+            detail: '不出城，也不受官，在城南教几个孩子识字。',
+            effects: { minxin: 12, weiwang: -4 },
+            means: ['minxin', 'weiwang'],
+            isHistorical: false,
+            outcome: '你在乱世里保住了一条命和一群学生。诗写得更沉了，只是没人替你传抄。',
+            aftermath: '孩子们念的，还是开元年的课文。',
+          },
+        ],
+        history: {
+          choice: '冒险出逃，奔凤翔行在',
+          result:
+            '至德元载，杜甫自羌村赴灵武途中为叛军所俘，押至长安。因官职卑微未受囚禁。至德二载四月，他自金光门逃出，奔赴凤翔行在，肃宗授左拾遗。同年因疏救房琯，几遭刑戮。',
+          analysis:
+            '《春望》写于陷贼期间：「国破山河在，城春草木深。」他没有把自己写成忠臣样板，先写的是「感时花溅泪」的个人惊痛。正因为不喊口号，这首诗才替一整个时代作了证。',
+        },
+      },
+      {
+        id: 'caotang',
+        name: '草堂秋风',
+        year: 761,
+        era: '上元二年 · 公元 761 年',
+        type: '精英',
+        difficulty: 2,
+        scene: scrollStudy,
+        description:
+          '成都浣花溪畔的草堂，是靠严武与亲友接济才盖起来的。八月秋风怒号，卷走屋顶三重茅；南村的孩子抱着茅草跑进竹林，你追不动，回来对着漏雨的屋子坐到天亮。案上还有半张纸，够写一首诗。',
+        choices: [
+          {
+            id: 'a',
+            title: '作《茅屋为秋风所破歌》',
+            detail: '不写自己可怜，写「安得广厦千万间」。',
+            effects: { minxin: 18, weiwang: 8 },
+            means: ['minxin', 'weiwang'],
+            isHistorical: true,
+            outcome: '这首诗流传千年。人们记住的不是那间破屋，是你在漏雨时想到的「天下寒士」。',
+            aftermath: '屋漏未补，纸上的墨先干了。',
+          },
+          {
+            id: 'b',
+            title: '上书严武，请给田宅',
+            detail: '故交是剑南节度使，一开口就能解决。',
+            effects: { guoku: -8, minxin: 8 },
+            means: ['minxin', 'guoku'],
+            isHistorical: false,
+            outcome: '严武拨了钱与地，草堂扩成五间。你住得安稳，可笔下的句子也慢慢软了。',
+            aftermath: '新瓦压住屋顶，风声小了。',
+          },
+          {
+            id: 'c',
+            title: '弃成都东下夔州',
+            detail: '不欠人情，另寻一处能活的地方。',
+            effects: { guoku: 8, minxin: -6 },
+            means: ['guoku', 'minxin'],
+            isHistorical: false,
+            outcome: '你变卖了草堂，买船东下。夔州的日子更清苦，却没人需要你道谢。',
+            aftermath: '船过瞿塘，回头看，成都只剩一线青。',
+          },
+        ],
+        history: {
+          choice: '作《茅屋为秋风所破歌》',
+          result:
+            '上元元年春，杜甫于成都浣花溪畔营建草堂，赖严武等人资助。上元二年秋，茅屋为风雨所破，作《茅屋为秋风所破歌》。永泰元年严武卒，杜甫失去依托，携家东下夔州，大历五年病卒于湘江舟中。',
+          analysis:
+            '「安得广厦千万间，大庇天下寒士俱欢颜」不是修辞，是一个真正漏过雨的人写的话。杜甫的了不起在于：他从不把自己受的苦，写成比别人更值得同情的东西。',
         },
       },
     ],

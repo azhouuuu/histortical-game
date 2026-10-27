@@ -84,6 +84,8 @@ type GameScreenProps = {
   brightness: number
   showHints: boolean
   sound: { muted: boolean; volume: number }
+  /** 第一局：手牌三张、每回合一条意图、气力加厚，配三步引导 */
+  tutorial?: boolean
   onApply: (effects: Effects) => void
   onRecord: (won: boolean) => void
   onContinue: (result: EventResult) => void
@@ -143,6 +145,7 @@ export function GameScreen({
   brightness,
   showHints,
   sound,
+  tutorial = false,
   onApply,
   onRecord,
   onContinue,
@@ -152,9 +155,10 @@ export function GameScreen({
   onCodex,
 }: GameScreenProps) {
   const turns = turnsOf(event.difficulty)
-  /** 你的气力上限：按门类定，帝王武将扛得住，文臣文人本钱在别处 */
-  const vigor = classVigor[character.className]
-  const [duel, setDuel] = useState<DuelState>(() => startDuel(opponent, deck, vigor))
+  /** 你的气力上限：按门类定，帝王武将扛得住，文臣文人本钱在别处。
+      教学局给一倍半 —— 第一局不该死在算账上 */
+  const vigor = Math.round(classVigor[character.className] * (tutorial ? 1.6 : 1))
+  const [duel, setDuel] = useState<DuelState>(() => startDuel(opponent, deck, vigor, tutorial))
   const [phase, setPhase] = useState<'play' | 'result'>('play')
   /** 结束本回合之后，他出的招与落点 —— 播完才收场 */
   const [report, setReport] = useState<{ events: DuelEvent[]; phase: DuelPhase } | null>(null)
@@ -168,6 +172,14 @@ export function GameScreen({
   const [shake, setShake] = useState(0)
   const [floaters, setFloaters] = useState<Floater[]>([])
   const seq = useRef(0)
+
+  /* ── 教学：三步 ──
+     第一局不解释规则，只推着人做三个动作：读他这一手、用破牌接住、结束回合看结果。
+     做完这三步，剩下的（护甲怎么磨、气力怎么漏）在战报里自然会看懂。 */
+  const [tip, setTip] = useState(tutorial ? 0 : -1)
+  useEffect(() => {
+    if (tip === 1 && duel.played.length > 0) setTip(2)
+  }, [duel.played.length, tip])
 
   useEffect(() => {
     if (floaters.length === 0) return
@@ -241,6 +253,7 @@ export function GameScreen({
   /* 结束回合：没被化解的意图全部落地，先扣护甲，漏下去的扣气力 */
   const finishTurn = () => {
     if (phase !== 'play' || duel.phase !== 'play') return
+    setTip(-1)
     const before = resources
     const next = resolveTurn(duel, resources, opponent, turns)
     setDuel(next.state)
@@ -376,7 +389,14 @@ export function GameScreen({
                 <BattleDivider name={character.name} />
 
                 {/* 他这一回合要出的招：就一行，只留图标、招名、落点与伤害 */}
-                <IntentRow duel={duel} opponent={opponent} />
+                <div
+                  className={cn(
+                    'rounded-[3px] transition-shadow duration-500',
+                    tip === 0 && 'ring-2 ring-gold/55 ring-offset-2 ring-offset-ink',
+                  )}
+                >
+                  <IntentRow duel={duel} opponent={opponent} />
+                </div>
 
                 {/* 下半场：你 —— 立绘、气力、心力在左手边，四维护甲在手牌上方 */}
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-3">
@@ -404,6 +424,7 @@ export function GameScreen({
                           lastTurn
                             ? 'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:brightness-110'
                             : 'border-gold/50 bg-ink/50 text-gold hover:border-gold hover:bg-gold/15',
+                          tip === 2 && 'ring-2 ring-gold/55 ring-offset-2 ring-offset-ink',
                         )}
                       >
                         {lastTurn ? '收 束 此 则' : '结 束 本 回 合'}
@@ -440,6 +461,10 @@ export function GameScreen({
           </div>
         </main>
       </div>
+
+      {phase === 'play' && tip >= 0 && (
+        <TutorialTip step={tip} onNext={() => setTip(tip === 0 ? 1 : -1)} />
+      )}
 
       <ul
         aria-live="polite"
@@ -1660,6 +1685,66 @@ function Scene({ event, resolved }: { event: GameEvent; resolved: boolean }) {
       <div className="fog-sweep absolute inset-x-[-10%] bottom-0 h-2/3 bg-[radial-gradient(ellipse_at_50%_100%,oklch(0.95_0.02_80/0.1)_0%,transparent_68%)]" />
       <div className="absolute inset-x-0 bottom-0 h-[62%] bg-[linear-gradient(to_top,oklch(0.11_0.01_50/0.9)_0%,oklch(0.11_0.01_50/0.62)_40%,oklch(0.11_0.01_50/0.18)_72%,transparent_100%)]" />
       <div className="absolute inset-0 shadow-[inset_0_0_160px_70px_oklch(0.1_0_0/0.72)]" />
+    </div>
+  )
+}
+
+/* ── 三步教学 ──
+   第一局不放规则说明，只推着人做三个动作。
+   每一步只讲一件事，讲完就退，不占牌桌。 */
+const TUTORIAL_STEPS = [
+  {
+    no: '一',
+    title: '先看他这一手',
+    body: '上面高亮的那一条，写着他这回合末要干的事：落在哪一维护甲，「−21」是伤害有多大。先读它，再决定出什么牌。',
+    hint: '看高亮的那一条',
+    next: '知道了',
+  },
+  {
+    no: '二',
+    title: '用「破」接住',
+    body: '牌底写「破 进谗」的，正好能化解他这一手 —— 化解了，这一招就打不出来。代价是这张牌只伤他一半。',
+    hint: '打出一张带「破」的牌',
+  },
+  {
+    no: '三',
+    title: '结束这一回合',
+    body: '没被化解的招会落下来：先扣护甲，挡不住的才扣气力。点「结束本回合」，战报会一条条告诉你挡了多少。',
+    hint: '点高亮的那枚按钮',
+  },
+] as const
+
+function TutorialTip({ step, onNext }: { step: number; onNext: () => void }) {
+  const s = TUTORIAL_STEPS[step] ?? TUTORIAL_STEPS[0]
+  return (
+    <div className="pointer-events-none fixed right-3 bottom-[21%] z-50 w-[min(92vw,336px)] px-1 sm:right-6">
+      <div className="animate-rise pointer-events-auto rounded-[3px] border border-gold/45 bg-ink/96 px-4 py-3 shadow-[0_26px_64px_-26px_oklch(0_0_0/1)] backdrop-blur-md">
+        <div className="flex items-baseline gap-2">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-[1px] bg-gold/90 font-display text-[11px] leading-none text-ink">
+            {s.no}
+          </span>
+          <p className="font-display text-[14px] leading-none tracking-[0.1em] text-gold">{s.title}</p>
+          <span className="ml-auto text-[9.5px] tracking-[0.18em] text-paper/30 tabular-nums">
+            {step + 1} / 3
+          </span>
+        </div>
+        <p className="mt-2 text-[11.5px] leading-relaxed text-paper/70">{s.body}</p>
+        <div className="mt-2.5 flex items-center justify-between gap-3">
+          <span className="flex items-center gap-1.5 text-[10px] tracking-[0.12em] text-gold/70">
+            <span className="size-1.5 animate-pulse rounded-full bg-gold" aria-hidden="true" />
+            {s.hint}
+          </span>
+          {'next' in s && s.next ? (
+            <button
+              type="button"
+              onClick={onNext}
+              className="shrink-0 rounded-[2px] border border-gold/55 px-2.5 py-1 text-[10.5px] tracking-[0.16em] text-gold transition-colors hover:bg-gold/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            >
+              {s.next}
+            </button>
+          ) : null}
+        </div>
+      </div>
     </div>
   )
 }
