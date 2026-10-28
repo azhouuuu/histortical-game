@@ -32,6 +32,9 @@
   --color-ink: var(--ink);
   /* 暗底上可读的朱砂提亮版，用于「扣减」类数值 */
   --color-rust: var(--rust);
+  /* 心力：石青。与血（朱）分得开，是攻与守共用的那一条 */
+  --color-spirit: var(--spirit);
+  --color-spirit-deep: var(--spirit-deep);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -47,6 +50,8 @@
   --paper: oklch(0.93 0.03 80);
   --gold: oklch(0.74 0.09 80);
   --rust: oklch(0.7 0.15 32);
+  --spirit: oklch(0.7 0.11 236);
+  --spirit-deep: oklch(0.52 0.13 248);
 
   --background: oklch(0.18 0.012 50);
   --foreground: oklch(0.93 0.03 80);
@@ -380,6 +385,177 @@
 
 @utility animate-card-deal {
   animation: card-deal 0.42s cubic-bezier(0.2, 0.85, 0.3, 1.05) backwards;
+}
+
+/* ── 出牌：这一手要真的打出去 ──
+   从前是数字一跳、飘一行字就完了。牌桌上看不出「我出了什么」，
+   只看得出「血掉了多少」。现在让牌自己飞过去。 */
+
+/* 牌从他手里飞向对手。方向与距离由 --fly-x / --fly-y 按实际牌桌给 */
+@keyframes card-launch {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.7) rotate(-5deg);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(0, -16px, 0) scale(1.08) rotate(1.5deg);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(calc(var(--fly-x, 0px) * 0.62), calc(var(--fly-y, -300px) * 0.62), 0)
+      scale(0.72) rotate(6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--fly-x, 0px), var(--fly-y, -300px), 0) scale(0.3) rotate(13deg);
+  }
+}
+
+@utility animate-card-launch {
+  animation: card-launch 0.52s cubic-bezier(0.24, 0.8, 0.32, 1) forwards;
+}
+
+/* 他挨了一下：退半步，再站回来 */
+@keyframes opp-hit {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  10% {
+    transform: translate3d(-7px, 3px, 0) scale(1.014);
+  }
+  26% {
+    transform: translate3d(6px, -3px, 0) scale(1.002);
+  }
+  46% {
+    transform: translate3d(-4px, 2px, 0) scale(1);
+  }
+  68% {
+    transform: translate3d(2px, -1px, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@utility animate-opp-hit {
+  animation: opp-hit 0.44s ease-out;
+}
+
+/* 落点那一闪：一道白刃斜着划过去 */
+@keyframes opp-slash {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.3) rotate(-16deg);
+  }
+  16% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.25) rotate(-16deg);
+  }
+}
+
+@utility animate-opp-slash {
+  animation: opp-slash 0.42s ease-out forwards;
+}
+
+/* 伤害数字：先炸开，再收回，最后往上散 */
+@keyframes damage-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -52%) scale(1.42);
+  }
+  32% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -124%) scale(0.88);
+  }
+}
+
+@utility animate-damage-pop {
+  animation: damage-pop 1.05s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+/* 被按住的那一条：顿一下、暗下去 —— 不是划掉，是被压住 */
+@keyframes intent-break {
+  0% {
+    transform: none;
+  }
+  22% {
+    transform: scale(1.05) rotate(-0.9deg);
+  }
+  62% {
+    transform: scale(0.98) rotate(0.3deg);
+  }
+  100% {
+    transform: scale(0.985);
+  }
+}
+
+@utility animate-intent-break {
+  animation: intent-break 0.44s cubic-bezier(0.3, 0.8, 0.4, 1);
+}
+
+/* 绝品落地：碎金四散 */
+@keyframes spark-fly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--a)) translateY(6px) scale(0.5);
+  }
+  16% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--a)) translateY(var(--d, -90px)) scale(0.15);
+  }
+}
+
+@utility animate-spark {
+  animation: spark-fly 0.92s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+/* 手牌上桌：一张接一张落。用 translate 而不是 transform ——
+   手牌本身靠 transform 排扇形，动 transform 会把整手牌摊平 */
+@keyframes card-arrive {
+  0% {
+    opacity: 0;
+    translate: 0 22px;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@utility animate-card-arrive {
+  animation: card-arrive 0.36s cubic-bezier(0.2, 0.85, 0.3, 1.02) backwards;
+}
+
+/* 特殊牌在手里时，牌面边缘有一层很轻的呼吸 —— 它和别的牌不一样 */
+@keyframes rule-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@utility animate-rule-breathe {
+  animation: rule-breathe 2.4s ease-in-out infinite;
 }
 
 /* ── 过场：对白收束 → 落笔定策 —— 黑幕合上、朱线拉开、四字落墨 ── */
@@ -807,6 +983,14 @@
   .animate-scroll-glow,
   .animate-card-fly,
   .animate-card-deal,
+  .animate-card-launch,
+  .animate-opp-hit,
+  .animate-opp-slash,
+  .animate-damage-pop,
+  .animate-intent-break,
+  .animate-spark,
+  .animate-card-arrive,
+  .animate-rule-breathe,
     .animate-echo-unfold,
     .animate-echo-ink,
   .animate-ending-word,
@@ -823,5 +1007,134 @@
   /* 幕布不能停在全黑：不动效时直接让它隐形 */
   .animate-curtain-lift {
     opacity: 0 !important;
+  }
+}
+
+/* ── 中场对撞 ──
+   出牌不再是「手上少一张、对面血少一截」。
+   牌要飞到画面正中停一下，他闪开、或者挨上，然后才回到账上。 */
+
+/* 你的牌：从下方升起来，在正中定住 */
+@keyframes clash-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 42px, 0) scale(0.72) rotate(-7deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.06) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@utility animate-clash-rise {
+  animation: clash-rise 0.34s cubic-bezier(0.2, 0.9, 0.28, 1) both;
+}
+
+/* 他的牌：从上方压下来，比你的重 */
+@keyframes clash-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -48px, 0) scale(0.78) rotate(6deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, 8px, 0) scale(1.05) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@utility animate-clash-fall {
+  animation: clash-fall 0.36s cubic-bezier(0.2, 0.9, 0.28, 1) both;
+}
+
+/* 被闪开：牌被拨偏，甩出去、淡掉 */
+@keyframes clash-slip {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  35% {
+    transform: translate3d(26px, -8px, 0) rotate(13deg) scale(0.96);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(96px, -46px, 0) rotate(26deg) scale(0.66);
+    opacity: 0;
+  }
+}
+
+@utility animate-clash-slip {
+  animation: clash-slip 0.62s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+
+/* 闪避的印：侧身一让，落在牌边上 */
+@keyframes slip-stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-16deg) scale(1.5);
+  }
+  40% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+
+@utility animate-slip-stamp {
+  animation: slip-stamp 0.32s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+
+/* 心力回满：蓝条上走一道亮 */
+@keyframes spirit-fill {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(240%);
+  }
+}
+
+@utility animate-spirit-fill {
+  animation: spirit-fill 0.9s ease-out both;
+}
+
+/* 见底的心力：蓝条压暗，提示该收手了 */
+@keyframes spirit-spent {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@utility animate-spirit-spent {
+  animation: spirit-spent 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-clash-rise,
+  .animate-clash-fall,
+  .animate-clash-slip,
+  .animate-slip-stamp,
+  .animate-spirit-fill,
+  .animate-spirit-spent {
+    animation: none !important;
   }
 }

@@ -219,20 +219,20 @@ export function CardArt({
         </radialGradient>
         {/* 山层渐变：山尖实、山脚虚，叠三层也不会糊成灰带 */}
         <linearGradient id={`${uid}-m1`} gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="118">
-          <stop offset="0%" stopColor={ink} stopOpacity="0.2" />
-          <stop offset="62%" stopColor={ink} stopOpacity="0.07" />
-          <stop offset="100%" stopColor={ink} stopOpacity="0.02" />
+          <stop offset="0%" stopColor={ink} stopOpacity="0.3" />
+          <stop offset="62%" stopColor={ink} stopOpacity="0.12" />
+          <stop offset="100%" stopColor={ink} stopOpacity="0.03" />
         </linearGradient>
         <linearGradient id={`${uid}-m2`} gradientUnits="userSpaceOnUse" x1="0" y1="38" x2="0" y2="118">
-          <stop offset="0%" stopColor={ink} stopOpacity="0.34" />
-          <stop offset="58%" stopColor={ink} stopOpacity="0.15" />
-          <stop offset="100%" stopColor={ink} stopOpacity="0.03" />
+          <stop offset="0%" stopColor={ink} stopOpacity="0.48" />
+          <stop offset="58%" stopColor={ink} stopOpacity="0.22" />
+          <stop offset="100%" stopColor={ink} stopOpacity="0.04" />
         </linearGradient>
         <linearGradient id={`${uid}-m3`} gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="118">
-          <stop offset="0%" stopColor={ink} stopOpacity="0.5" />
-          <stop offset="42%" stopColor={ink} stopOpacity="0.3" />
-          <stop offset="76%" stopColor={ink} stopOpacity="0.11" />
-          <stop offset="100%" stopColor={ink} stopOpacity="0.03" />
+          <stop offset="0%" stopColor={ink} stopOpacity="0.66" />
+          <stop offset="42%" stopColor={ink} stopOpacity="0.4" />
+          <stop offset="76%" stopColor={ink} stopOpacity="0.16" />
+          <stop offset="100%" stopColor={ink} stopOpacity="0.04" />
         </linearGradient>
       </defs>
 
@@ -248,32 +248,32 @@ export function CardArt({
 
       {/* 远山 · 辅峰 · 主峰，一层比一层实 */}
       <g filter={`url(#${uid}-haze)`}>
-        <path d={farD} fill={`url(#${uid}-m1)`} stroke={ink} strokeOpacity="0.1" strokeWidth="0.5" opacity="0.55" />
+        <path d={farD} fill={`url(#${uid}-m1)`} stroke={ink} strokeOpacity="0.12" strokeWidth="0.5" opacity="0.7" />
       </g>
       <path
         d={subD}
         fill={`url(#${uid}-m2)`}
         stroke={ink}
-        strokeOpacity="0.16"
+        strokeOpacity="0.2"
         strokeWidth="0.6"
-        opacity="0.34"
+        opacity="0.5"
         filter={simple ? undefined : `url(#${uid}-bleed)`}
       />
       <path
         d={mainD}
         fill={`url(#${uid}-m3)`}
         stroke={ink}
-        strokeOpacity="0.2"
+        strokeOpacity="0.26"
         strokeWidth="0.8"
-        opacity="0.62"
+        opacity="0.85"
         filter={simple ? undefined : `url(#${uid}-bleed)`}
       />
       {/* 皴笔：主峰山腰与山脚各几道擦笔，山才有石头的质感 */}
       <path
         d={cunBi(r, mainCx - mainHalf * 0.5, mainCx + mainHalf * 0.5)}
         stroke={ink}
-        strokeOpacity="0.22"
-        strokeWidth="0.55"
+        strokeOpacity="0.3"
+        strokeWidth="0.6"
         fill="none"
         strokeLinecap="round"
       />

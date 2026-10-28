@@ -14,6 +14,7 @@ import {
   Play,
 } from 'lucide-react'
 import {
+  actsOf,
   isEventUnlocked,
   nextEventIndex,
   orderedEvents,
@@ -270,55 +271,84 @@ export function EventSelect({
         <EdgeArrow dir="next" disabled={active === last} onClick={() => go(1)} />
       </div>
 
-      {/* ── 卷签条 ── */}
+      {/* ── 卷签条：按三幕分段 ──
+          一生的三幕不是三个关卡，是三段人生。
+          分段之后，玩家能看见「这一幕只剩一则了」，
+          而不是盯着一条永远一样长的进度条。 */}
       <nav
         aria-label="事件卷次"
-        className="relative z-20 mx-auto flex w-full max-w-[1240px] items-stretch gap-1.5 px-4 sm:px-8"
+        className="relative z-20 mx-auto flex w-full max-w-[1240px] items-stretch gap-2 px-4 sm:px-8"
       >
-        {items.map(({ event, index }, pos) => {
-          const isActive = pos === active
-          const isDone = completed.includes(index)
-          const unlocked = isEventUnlocked(index, completed)
+        {actsOf(character).map((group) => {
+          const groupDone = group.items.filter(({ index }) => completed.includes(index)).length
           return (
-            <button
-              key={event.id}
-              type="button"
-              onClick={() => setActive(pos)}
-              aria-current={isActive ? 'step' : undefined}
-              className={cn(
-                'group relative flex flex-1 items-center gap-2 border-t px-2 pt-2 pb-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
-                isActive ? 'border-t-gold/80' : 'border-t-paper/12 hover:border-t-paper/35',
-              )}
-            >
-              <span
-                className={cn(
-                  'font-display text-[13px] leading-none transition-colors',
-                  isActive ? 'text-gold' : isDone ? 'text-paper/55' : unlocked ? 'text-paper/45' : 'text-paper/25',
-                )}
-              >
-                {ORDINAL[pos] ?? pos + 1}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span
-                  className={cn(
-                    'block truncate text-[10px] tracking-[0.14em] transition-colors',
-                    isActive ? 'text-paper/85' : 'text-paper/40',
-                  )}
-                >
-                  {event.name}
-                </span>
-                <span className="hidden text-[9px] whitespace-nowrap text-paper/28 tabular-nums sm:block">
-                  {yearLabel(event.year)}
+            <div key={group.act} className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex flex-wrap items-baseline gap-x-1.5 text-[9px] tracking-[0.22em]">
+                <span className="text-gold/60">{group.title}</span>
+                {group.span.fromAge ? (
+                  <span className="text-paper/28 tabular-nums">
+                    你 {group.span.fromAge}
+                    {group.span.toAge && group.span.toAge !== group.span.fromAge
+                      ? `–${group.span.toAge}`
+                      : ''}{' '}
+                    岁
+                  </span>
+                ) : null}
+                <span className="text-paper/20 tabular-nums">
+                  {groupDone}/{group.items.length}
                 </span>
               </span>
-              {isDone ? (
-                <Check className="hidden size-3 shrink-0 text-gold/70 sm:block" aria-hidden="true" />
-              ) : !unlocked ? (
-                <Lock className="hidden size-2.5 shrink-0 text-paper/25 sm:block" aria-hidden="true" />
-              ) : (
-                isActive && <span className="size-1.5 shrink-0 rounded-full bg-gold" aria-hidden="true" />
-              )}
-            </button>
+              <div className="flex items-stretch gap-1.5">
+                {group.items.map(({ event, index }) => {
+                  const pos = items.findIndex((it) => it.index === index)
+                  const isActive = pos === active
+                  const isDone = completed.includes(index)
+                  const unlocked = isEventUnlocked(index, completed)
+                  return (
+                    <button
+                      key={event.id}
+                      type="button"
+                      onClick={() => setActive(pos)}
+                      aria-current={isActive ? 'step' : undefined}
+                      className={cn(
+                        'group relative flex min-w-0 flex-1 items-center gap-2 border-t px-2 pt-2 pb-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
+                        isActive ? 'border-t-gold/80' : 'border-t-paper/12 hover:border-t-paper/35',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'font-display text-[13px] leading-none transition-colors',
+                          isActive ? 'text-gold' : isDone ? 'text-paper/55' : unlocked ? 'text-paper/45' : 'text-paper/25',
+                        )}
+                      >
+                        {ORDINAL[pos] ?? pos + 1}
+                      </span>
+
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            'block truncate text-[10px] tracking-[0.14em] transition-colors',
+                            isActive ? 'text-paper/85' : 'text-paper/40',
+                          )}
+                        >
+                          {event.name}
+                        </span>
+                        <span className="hidden text-[9px] whitespace-nowrap text-paper/28 tabular-nums sm:block">
+                          {yearLabel(event.year)}
+                        </span>
+                      </span>
+                      {isDone ? (
+                        <Check className="hidden size-3 shrink-0 text-gold/70 sm:block" aria-hidden="true" />
+                      ) : !unlocked ? (
+                        <Lock className="hidden size-2.5 shrink-0 text-paper/25 sm:block" aria-hidden="true" />
+                      ) : (
+                        isActive && <span className="size-1.5 shrink-0 rounded-full bg-gold" aria-hidden="true" />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           )
         })}
       </nav>

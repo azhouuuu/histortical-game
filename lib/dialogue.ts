@@ -45,11 +45,36 @@ export const npcs: Record<string, Npc> = {
     portrait: '/images/npcs/zhangshunhou.jpg',
   },
   lishimin: { id: 'lishimin', name: '李世民', title: '大唐天子', portrait: '/images/characters/taizong.jpg' },
+  liyuan: {
+    id: 'liyuan',
+    name: '李渊',
+    title: '太原留守 · 唐国公',
+    portrait: '/images/npcs/liyuan.jpg',
+  },
+  peiji: { id: 'peiji', name: '裴寂', title: '晋阳宫监', portrait: '/images/npcs/peiji.jpg' },
+  jiancheng: {
+    id: 'jiancheng',
+    name: '李建成',
+    title: '皇太子',
+    portrait: '/images/npcs/lijiancheng.jpg',
+  },
+  lixiaogong: {
+    id: 'lixiaogong',
+    name: '李孝恭',
+    title: '赵郡王 · 夔州总管',
+    portrait: '/images/npcs/lixiaogong.jpg',
+  },
+  lizhi: { id: 'lizhi', name: '李治', title: '皇太子', portrait: '/images/npcs/lizhi.jpg' },
   sudinfang: { id: 'sudinfang', name: '苏定方', title: '前锋总管', portrait: '/images/npcs/sudinfang.jpg' },
-  gaolishi: { id: 'gaolishi', name: '高力士', title: '骠骑大将军 · 内侍省' },
-  gaoshi: { id: 'gaoshi', name: '高适', title: '淮南节度使' },
-  lilinpu: { id: 'lilinpu', name: '李林甫', title: '中书令' },
-  anlushan: { id: 'anlushan', name: '安禄山', title: '范阳节度使' },
+  gaolishi: {
+    id: 'gaolishi',
+    name: '高力士',
+    title: '骠骑大将军 · 内侍省',
+    portrait: '/images/npcs/gaolishi.jpg',
+  },
+  gaoshi: { id: 'gaoshi', name: '高适', title: '淮南节度使', portrait: '/images/npcs/gaoshi.jpg' },
+  lilinpu: { id: 'lilinpu', name: '李林甫', title: '中书令', portrait: '/images/npcs/lilinpu.jpg' },
+  anlushan: { id: 'anlushan', name: '安禄山', title: '范阳节度使', portrait: '/images/npcs/anlushan.jpg' },
   /* 宋 */
   fanzhongyan: { id: 'fanzhongyan', name: '范仲淹', title: '参知政事', portrait: '/images/npcs/fanzhongyan.jpg' },
   hanqi: { id: 'hanqi', name: '韩琦', title: '同中书门下平章事', portrait: '/images/npcs/hanqi.jpg' },
@@ -123,6 +148,14 @@ export const intros: Record<string, DialogueLine[]> = {
   ],
 
   /* ── 唐 · 李世民 ── */
+  qibing: [
+    { who: 'narrator', text: '大业十三年五月，太原留守府后堂。灯点到三更，案上摊着一份江都来的诏书，墨还是新的。' },
+    { who: 'liyuan', text: '起兵是反。不起兵，刘武周打过来，也是死。你说哪一条路能活。' },
+    { who: 'peiji', text: '世民已与刘文静议过了。晋阳宫的粮，够三万人吃半年。' },
+    { who: 'self', text: '父亲若肯举义，儿愿为先锋。关中空虚，一月可至长安。' },
+    { who: 'liyuan', text: '……要做就做干净。别叫人抓住把柄。' },
+    { who: 'narrator', text: '府外还有两个副留守，是炀帝派来盯着你们的。今夜之后，他们就要写一封信去江都。' },
+  ],
   xuanwu: [
     { who: 'narrator', text: '武德九年六月，秦王府。天未亮，甲士已披挂。' },
     { who: 'yuchijingde', text: '大王，太子与齐王今日就要动手。再等，先落地的是我们的人头。' },
@@ -145,7 +178,22 @@ export const intros: Record<string, DialogueLine[]> = {
     { who: 'narrator', text: '烛火映着一张张犹疑的脸。分封还是郡县，定的是往后三百年的骨。' },
   ],
 
+  difan: [
+    { who: 'narrator', text: '贞观二十二年，含风殿。炭烧得很旺，手指还是不听使唤。案上摊着一本刚装订好的册子，墨没干透。' },
+    { who: 'self', text: '治儿，你过来。这十二篇，是我这几十年攒下的。' },
+    { who: 'lizhi', text: '父皇……儿臣怕读不懂。' },
+    { who: 'self', text: '读不懂就再读。我不在了，没人给你讲第二遍。' },
+    { who: 'narrator', text: '窗外下着雨。你忽然想起渭水那一天，也是这样的天气 —— 那天你只有六骑。' },
+  ],
+
   /* ── 唐 · 魏征 ── */
+  guitang: [
+    { who: 'narrator', text: '武德四年，东宫书房。案上摞着山东送来的户籍，一页都没翻过。' },
+    { who: 'jiancheng', text: '你在建德那里，替他想过怎么打我二弟么。' },
+    { who: 'self', text: '想过。也写过。' },
+    { who: 'jiancheng', text: '好。那我问你一句 —— 我这个太子，做得下去么。' },
+    { who: 'narrator', text: '这句话问出来，东宫与秦王府之间就没有余地了。而你要在这两者之间，选一个说真话的对象。' },
+  ],
   luoyang: [
     { who: 'narrator', text: '贞观四年，立政殿。诏书已下，十万民夫将赴洛阳。' },
     { who: 'zhangshunhou', text: '陛下今日朝会脸色不好。是魏卿又顶撞了？' },
@@ -162,6 +210,13 @@ export const intros: Record<string, DialogueLine[]> = {
   ],
 
   /* ── 唐 · 李靖 ── */
+  pingxiao: [
+    { who: 'narrator', text: '夔州，九月。江水涨了三丈，滩声整夜不停。八百艘战船排在江边，桅杆比岸上的树还密。' },
+    { who: 'lixiaogong', text: '诸将都请等水退了再进。你呢。' },
+    { who: 'self', text: '等水退了，萧铣的援兵也到了。今日顺流，三日可抵夷陵。' },
+    { who: 'lixiaogong', text: '三千人打四十万。败了，江南就没有第二支兵了。' },
+    { who: 'self', text: '所以不能败。' },
+  ],
   yinshan: [
     { who: 'narrator', text: '贞观四年，阴山。雪夜，颉利遣使请降，牙帐无备。' },
     { who: 'sudinfang', text: '大总管，斥候回报，颉利帐前连鹿角都没立。给我二百骑，我摸进去。' },

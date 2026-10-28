@@ -267,6 +267,20 @@ export type Choice = {
   means?: ResourceKey[]
 }
 
+/* ── 三幕 ──
+   一个人物的一生拆成三幕：起、盛、落。
+   幕不是包装，是刻度——没有它，三则史事只是三关，
+   有了它，玩家能看见「上一幕那个二十岁的年轻人，
+   现在四十五岁了」。 */
+
+export type Act = 1 | 2 | 3
+
+export const actOrdinal: Record<Act, string> = {
+  1: '第一幕',
+  2: '第二幕',
+  3: '第三幕',
+}
+
 export type GameEvent = {
   id: string
   name: string
@@ -276,6 +290,12 @@ export type GameEvent = {
   type: '主线' | '精英' | 'Boss' | '抉择'
   difficulty: 1 | 2 | 3
   scene: Scene
+  /** 属于第几幕。缺省按 events 顺序每则各成一幕 */
+  act?: Act
+  /** 人物此时的岁数 —— 全篇唯一能让人看见「长大」的数字 */
+  age?: number
+  /** 开场：逐段读出。描写要多于结论，玩家才有「在场」的感觉 */
+  prologue?: string[]
   description: string
   choices: Choice[]
   history: {
@@ -284,6 +304,62 @@ export type GameEvent = {
     analysis: string
   }
 }
+
+/* ── 求贤：六维的第二重用处 ──
+   六维不只是护甲与成路的门槛 —— 它是「你这个人到了什么份上」。
+   到了份上，一纸书信名士就来；不到，只能亲自登门，
+   在他面前把话说服，或者被他说服。
+
+   这就是招揽的两条路：遣使（看六维）与亲往（打一场）。 */
+
+export type Retainer = {
+  id: string
+  name: string
+  /** 他此时的身份 */
+  title: string
+  /** 依附于哪条人物线 */
+  characterId: string
+  /** 第几幕结束时来投 */
+  act: Act
+  seal: string
+  portrait?: string
+  /** 他不肯来的理由，一句话 */
+  hesitate: string
+  /** 门槛：这几维都要到。差一维，信就递不进去 */
+  require: Partial<FacultyState>
+  /** 入幕之后他做什么 */
+  boon: string
+  /** 下一幕开局的六维加成 */
+  effect?: Effects
+  /** 亲自去请时的对局对手（lib/opponents.ts 的 id） */
+  opponentId: string
+}
+
+export const retainersOf = (characterId: string, act: Act): Retainer[] =>
+  retainers.filter((r) => r.characterId === characterId && r.act === act)
+
+/** 六维是否够格请他 —— 差一点都不算 */
+export const meetsRequire = (
+  require: Partial<FacultyState>,
+  faculties: FacultyState,
+): boolean =>
+  (Object.entries(require) as [FacultyKey, number][]).every(
+    ([key, need]) => faculties[key] >= need,
+  )
+
+/** 差在哪几维：给界面用，缺什么就明说要什么 */
+export const missingFaculties = (
+  require: Partial<FacultyState>,
+  faculties: FacultyState,
+): { key: FacultyKey; need: number; have: number; gap: number }[] =>
+  (Object.entries(require) as [FacultyKey, number][])
+    .filter(([key, need]) => faculties[key] < need)
+    .map(([key, need]) => ({
+      key,
+      need,
+      have: faculties[key],
+      gap: need - faculties[key],
+    }))
 
 export type CharacterClass = '帝王' | '文臣' | '武将' | '文人' | '诗人'
 
@@ -372,7 +448,9 @@ export type Character = {
       不进对局的护甲，只做抉择的门槛与结局的判词 ——
       一个诗人没有国库可以掉，但天子有。 */
   estate?: EstateState
-  /** 必须按时间正序排列 —— 解锁依赖顺序 */
+  /** 三幕各叫什么。第一幕用「起」，第二幕用「盛」，第三幕用「落」 */
+  acts?: [string, string, string]
+  /** 必须按幕次、按时间正序排列 —— 解锁依赖顺序 */
   events: GameEvent[]
 }
 
@@ -901,7 +979,65 @@ export const characters: Character[] = [
     difficulty: '入门',
     start: { zhi: 80, zheng: 86, wu: 88, tong: 95, mei: 82, yi: 80 },
     estate: { guoku: 62, minxin: 68 },
+    acts: ['晋阳', '夺嫡', '贞观'],
     events: [
+      {
+        id: 'qibing',
+        name: '晋阳起兵',
+        year: 617,
+        era: '大业十三年 · 公元 617 年',
+        type: '主线',
+        difficulty: 2,
+        scene: dawnGate,
+        act: 1,
+        age: 19,
+        prologue: [
+          '大业十三年五月，晋阳。你十九岁，跟着父亲在太原留守府里做事。',
+          '刘武周的马已经过了雁门，突厥的使者三天来一次。父亲在堂上叹气，说：我们进退都是死。',
+          '那天夜里，裴寂带着晋阳宫的两个宫女进了门。他把人留在你屋里，退出去之前说了一句：事情到了这一步，不能不做了。',
+        ],
+        description:
+          '隋失其鹿，天下共逐。父亲李渊为太原留守，手握三万兵马，起兵是死，不起也是死。裴寂、刘文静已在密室候你多时，只等你先开这个口。',
+        choices: [
+          {
+            id: 'a',
+            title: '力劝父亲起兵，今日举义',
+            detail: '夜入晋阳宫与裴寂定谋，逼父亲表态，以「尊隋」为旗号南下。',
+            effects: { wu: 10, zheng: 8 },
+            means: ['wu', 'zheng'],
+            isHistorical: true,
+            outcome: '李渊于晋阳举兵，尊隋室而称义兵，二十日后渡河入关中。',
+            aftermath: '营门鼓响三通。你第一次披甲，肩带勒得生疼。',
+          },
+          {
+            id: 'b',
+            title: '按兵不动，先观时变',
+            detail: '等刘武周与突厥先动，看清形势再决定站哪一边。',
+            effects: { yi: 8, wu: -8 },
+            means: ['yi', 'wu'],
+            isHistorical: false,
+            outcome: '你按兵不动三个月。刘武周取了汾阳宫，太原的门户被人从外面推开。',
+            aftermath: '等你决定起兵，退路已经少了一条。',
+          },
+          {
+            id: 'c',
+            title: '先募兵，再言举义',
+            detail: '以「备突厥」为名开仓募兵，先把人握在手里，名分留到以后。',
+            effects: { tong: 10, zheng: 5 },
+            means: ['tong', 'zheng'],
+            isHistorical: false,
+            outcome: '旬日之间募得万人，军容初立，但长安已经察觉太原的动静。',
+            aftermath: '兵有了，名还没有。',
+          },
+        ],
+        history: {
+          choice: '力劝父亲起兵，今日举义',
+          result:
+            '大业十三年五月，李渊在晋阳起兵。七月南下，十一月入长安，立代王杨侑为帝。次年五月受禅，改元武德。',
+          analysis:
+            '晋阳起兵的关键不在「打」，在「名」—— 李渊起兵打的是「尊隋」旗号，一路不称帝，直到进了长安、稳住关中才受禅。十九岁的李世民在这里学到第一课：先有名义，再有兵。',
+        },
+      },
       {
         id: 'xuanwu',
         name: '玄武门之变',
@@ -910,6 +1046,13 @@ export const characters: Character[] = [
         type: 'Boss',
         difficulty: 3,
         scene: dawnGate,
+        act: 2,
+        age: 28,
+        prologue: [
+          '武德九年六月初三，太白经天。太史令傅奕密奏：太白见秦分，秦王当有天下。',
+          '你接到这句话时正在演武场校弓。张公谨站在场边，手里攥着半枚虎符，一句话没说。',
+          '这一夜长安的更鼓敲到第三遍。玄武门的值守常何，换成了你的旧部。你出门时没带甲，甲在车里。',
+        ],
         description:
           '太子建成与齐王元吉忌惮秦王功高，欲除之而后快。府中谋士力劝先发制人，长孙无忌、尉迟敬德皆在帐下待命。抉择之时已至。',
         choices: [
@@ -960,6 +1103,13 @@ export const characters: Character[] = [
         type: '精英',
         difficulty: 3,
         scene: riverMist,
+        act: 2,
+        age: 28,
+        prologue: [
+          '八月，渭水浅得能看见河底的石头。颉利可汗的十万骑停在北岸，营火从武功一直排到高陵。',
+          '长安城里只剩不到三万兵。萧瑀在殿上问：陛下打算怎么办。你没有回答，只让人牵马。',
+          '六骑出城。房玄龄在城门底下跪下来拦，你说：让开。',
+        ],
         description:
           '颉利可汗率十余万骑直抵渭水便桥，长安城内兵力空虚。你甫登大宝，朝野震动。隔水相望，对方的马刀在雾里泛着白光。',
         choices: [
@@ -1010,6 +1160,13 @@ export const characters: Character[] = [
         type: '主线',
         difficulty: 2,
         scene: palaceHall,
+        act: 3,
+        age: 29,
+        prologue: [
+          '贞观元年正月，你第一次以天子的身份坐在太极殿。',
+          '案上摆着两份奏疏。一份请封宗室子弟为世袭刺史；另一份是魏征的《论分封疏》，开篇写着：臣闻为人臣者，有言于君而不敢尽者，非忠也。',
+          '殿外的雪没有化。你知道今天说的话，会被人一字一句记下来。',
+        ],
         description:
           '新朝初立，朝堂上争论不休：是循周制分封宗室以屏藩王室，还是废分封、行郡县，把权力收归中枢？群臣各执一词，烛火映着一张张犹疑的脸。',
         choices: [
@@ -1052,6 +1209,63 @@ export const characters: Character[] = [
             '分封在唐初看似能「屏藩王室」，实则复制了汉初七国之乱的隐患。李世民选择郡县，等于用制度换稳定 —— 这也是贞观能持续二十三年的底层原因。',
         },
       },
+      {
+        id: 'difan',
+        name: '帝范',
+        year: 648,
+        era: '贞观二十二年 · 公元 648 年',
+        type: 'Boss',
+        difficulty: 3,
+        scene: palaceFlank,
+        act: 3,
+        age: 50,
+        prologue: [
+          '贞观二十二年，你五十岁。这一年，你写完了《帝范》十二篇。',
+          '东宫的书房烧着炭，还是冷。你写字之前要先把手指在袖子里捂一会。',
+          '承乾废了，李治立为太子。你把这本小册子交给他，说：修身治国，都在这里。他接过去时，你看见他的手在抖。',
+        ],
+        description:
+          '足疾、风疾、旧伤一起发作。魏征死了，房玄龄老了，李靖走不动了。你能落笔的时间不多 —— 这一生攒下的东西，要怎么交给一个没打过仗的儿子。',
+        choices: [
+          {
+            id: 'a',
+            title: '亲撰《帝范》，尽数付与',
+            detail: '十二篇自「君体」至「崇文」，把自己犯过的错也一并写进去。',
+            effects: { zhi: 10, yi: 10 },
+            means: ['zhi', 'yi'],
+            isHistorical: true,
+            outcome: '《帝范》成书，李治受之。后世帝王教科书，多以此为底本。',
+            aftermath: '写到「悔过」一篇时，笔停了很久。',
+          },
+          {
+            id: 'b',
+            title: '托付长孙无忌、褚遂良辅政',
+            detail: '不以文字教子，以人辅子 —— 顾命之臣比一本书可靠。',
+            effects: { zheng: 8, mei: -5 },
+            means: ['zheng', 'mei'],
+            isHistorical: false,
+            outcome: '顾命之臣既定。但二人后来在废立之事上分道，朝局因此动摇。',
+            aftermath: '你握住无忌的手，说：我把儿子交给你了。',
+          },
+          {
+            id: 'c',
+            title: '讳言己过，只录功业',
+            detail: '只写法度与功业，玄武门与征辽之失一字不提。',
+            effects: { mei: 6, yi: -10 },
+            means: ['mei', 'yi'],
+            isHistorical: false,
+            outcome: '书成而少了一份诚实。李治读到的是圣君，不是一个父亲。',
+            aftermath: '功业写完了，那几页空白没人敢问。',
+          },
+        ],
+        history: {
+          choice: '亲撰《帝范》，尽数付与',
+          result:
+            '贞观二十二年，李世民撰《帝范》十二篇赐太子李治。次年五月崩于含风殿，年五十二。',
+          analysis:
+            '《帝范》最难得的不是法度，是后序里那段自陈：「吾居位以来，不善多矣……汝无我之功勤而承我之富贵，竭力为善，则国家仅安。」一个皇帝在教儿子的书里写「不善多矣」，这是贞观之治真正的底色。',
+        },
+      },
     ],
   },
   {
@@ -1068,7 +1282,66 @@ export const characters: Character[] = [
     tagline: '以一人之口，为天下人说话。',
     difficulty: '进阶',
     start: { zhi: 84, zheng: 76, wu: 35, tong: 40, mei: 68, yi: 96 },
+    acts: ['归唐', '持正', '老臣'],
     events: [
+      {
+        id: 'guitang',
+        name: '归唐',
+        year: 621,
+        era: '武德四年 · 公元 621 年',
+        type: '主线',
+        difficulty: 2,
+        scene: riverMist,
+        act: 1,
+        age: 41,
+        prologue: [
+          '虎牢关破的那天，窦建德的兵散了。你从俘营里走出来，身上还穿着夏国的旧官服。',
+          '有人认出你：这不是魏玄成么。他替李密写过信，替建德出过策，如今又回来了。',
+          '太子建成在东宫见你。他问的第一句话不是山东的形势，是：我二弟怎么样。',
+        ],
+        description:
+          '三次易主，两度为俘。太子洗马是个清闲的位子，可东宫要的不是你的学问 —— 是你对秦王李世民的判断。',
+        choices: [
+          {
+            id: 'a',
+            title: '劝太子早除秦王',
+            detail: '直言秦王功高震主，宜早为之所。',
+            effects: { zheng: 10, yi: 8 },
+            means: ['zheng', 'yi'],
+            isHistorical: true,
+            outcome:
+              '太子不能用。此言终为秦王所知 —— 玄武门之后，秦王召你问：你为何离间我兄弟。',
+            aftermath: '你把话说尽了，剩下的交给命。',
+          },
+          {
+            id: 'b',
+            title: '劝太子立功以自固',
+            detail: '不劝杀，劝他请行出征，以军功压过秦王。',
+            effects: { tong: 8, zheng: 4 },
+            means: ['tong', 'zheng'],
+            isHistorical: false,
+            outcome: '太子未行。刘黑闼再叛，秦王出征而功更高。',
+            aftermath: '东宫的灯亮到很晚，什么都没定。',
+          },
+          {
+            id: 'c',
+            title: '缄口不言，只掌经籍',
+            detail: '不问东宫与秦王府之争，专修典籍。',
+            effects: { zhi: 8, mei: -6 },
+            means: ['zhi', 'mei'],
+            isHistorical: false,
+            outcome: '你在东宫三年未进一言。玄武门之后，也没有人替你说话。',
+            aftermath: '书修成了，人也淡了。',
+          },
+        ],
+        history: {
+          choice: '劝太子早除秦王',
+          result:
+            '魏征为太子洗马时，屡劝建成早除李世民，建成不能用。玄武门之变后，李世民召魏征问罪，魏征答：「太子早从征言，必无今日之祸。」李世民器其直，改容礼之。',
+          analysis:
+            '魏征一生的转折不在归唐，在玄武门之后那一次问答。他本可以辩解，却选择说「太子若听我的，你赢不了」—— 把死路走成了生路。此后十七年的直谏，靠的都是这一次把命摆在桌上的信用。',
+        },
+      },
       {
         id: 'luoyang',
         name: '谏止洛阳宫',
@@ -1077,6 +1350,13 @@ export const characters: Character[] = [
         type: '主线',
         difficulty: 2,
         scene: palaceFlank,
+        act: 2,
+        age: 50,
+        prologue: [
+          '贞观四年，洛阳宫城的图样已经画好了，摆在御案上，墨迹还新。',
+          '征发民夫的文书发到河南道十个州。你听说已经在造车了，三千辆。',
+          '陛下说这是「依故事」。你回去翻隋炀帝留下的营造旧档，翻了一夜，没找到哪一条故事要修一座宫。',
+        ],
         description:
           '陛下欲重修洛阳宫以备巡幸，诏书已下，民夫十万将征。你站在殿阶下，看见工匠的名字已经写满了三册竹简。',
         choices: [
@@ -1124,6 +1404,13 @@ export const characters: Character[] = [
         type: 'Boss',
         difficulty: 3,
         scene: scrollStudy,
+        act: 3,
+        age: 59,
+        prologue: [
+          '贞观十三年，你五十九岁。牙齿掉了两颗，说话有点漏风。',
+          '这几年你上的疏，有几份没有回音。宫里的土木又起来了，求马的使者去了西域，上书的言官被斥过两回。',
+          '夜里你写《十渐不克终疏》，写到第六条停了很久。写完，你把笔洗干净收好，像要出一趟远门。',
+        ],
         description:
           '天下已太平十余年。你察觉陛下渐好奢靡、渐远谏臣、渐轻民生 —— 十条迹象，条条犯忌。写，可能触怒天颜；不写，则负平生之志。',
         choices: [
@@ -1179,7 +1466,66 @@ export const characters: Character[] = [
     tagline: '三千骑入雪原，一战定北疆。',
     difficulty: '挑战',
     start: { zhi: 90, zheng: 58, wu: 78, tong: 98, mei: 62, yi: 82 },
+    acts: ['南征', '北伐', '藏锋'],
     events: [
+      {
+        id: 'pingxiao',
+        name: '平萧铣',
+        year: 621,
+        era: '武德四年 · 公元 621 年',
+        type: '主线',
+        difficulty: 2,
+        scene: riverMist,
+        act: 1,
+        age: 50,
+        prologue: [
+          '夔州的江水在九月涨到了岸边。萧铣的兵散在江陵以南，号称四十万。你手里三千。',
+          '诸将请你等水退再进。你把军报翻过来，在背面写：兵贵神速，今江涨，彼必不备。',
+          '八百艘战船顺流而下。三峡的滩声比鼓大。',
+        ],
+        description:
+          '你是赵郡王李孝恭的副手，实主其事。四十万对三千，江水正涨，诸将皆请待时 —— 而你上过《平萧铣十策》，这十策全押在一个「快」字上。',
+        choices: [
+          {
+            id: 'a',
+            title: '乘水涨急进江陵',
+            detail: '八百艘战船顺流而下，三日抵夷陵，不待后续。',
+            effects: { tong: 12, wu: 6 },
+            means: ['tong', 'wu'],
+            isHistorical: true,
+            outcome:
+              '萧铣猝不及防，江陵一战而定。你下令尽散所获战船于江中，援兵见空船顺流而下，以为江陵已破，皆降。',
+            aftermath: '江面上漂着空船，一艘接一艘。',
+          },
+          {
+            id: 'b',
+            title: '待水落后稳进',
+            detail: '等汛期过去，主力齐集，步步为营。',
+            effects: { tong: 5, wu: -6 },
+            means: ['tong', 'wu'],
+            isHistorical: false,
+            outcome: '军期延误两月，萧铣得以征调援兵，战事迁延至次年。',
+            aftermath: '水退了，时机也退了。',
+          },
+          {
+            id: 'c',
+            title: '分兵两路，水陆并进',
+            detail: '一路顺流、一路陆道，互为犄角，以防伏击。',
+            effects: { zhi: 8, tong: 4 },
+            means: ['zhi', 'tong'],
+            isHistorical: false,
+            outcome: '两路皆进，但兵力分散，江陵城下打成僵持。',
+            aftermath: '两条路，谁也快不了。',
+          },
+        ],
+        history: {
+          choice: '乘水涨急进江陵',
+          result:
+            '武德四年九月，李靖率军顺江而下，十月抵江陵，围城两日，萧铣出降。此后又平辅公祏，江南悉定。',
+          analysis:
+            '这一战最见功力的是善后：他把缴获的四百余艘战船全部散入江中，让下游援兵看见空船顺流而下，以为江陵已破，不战自溃。用兵的下半场，从来是「让人自己得出你要的结论」。',
+        },
+      },
       {
         id: 'yinshan',
         name: '阴山夜袭',
@@ -1188,6 +1534,13 @@ export const characters: Character[] = [
         type: 'Boss',
         difficulty: 3,
         scene: nightRaid,
+        act: 2,
+        age: 59,
+        prologue: [
+          '贞观四年正月，阴山北边下雪。',
+          '斥候回来说，颉利可汗的营帐在铁山。他派来的人说愿意举国内附。你看着地图，说：他降，是等草青。',
+          '苏定方带二百骑做前锋，你带三千。雪落在甲上，不响。',
+        ],
         description:
           '颉利可汗败退阴山，遣使请降以缓兵。雪夜，斥候来报：其牙帐无备。此刻进兵，是奇功；按兵不动，是万全。',
         choices: [
@@ -1235,6 +1588,13 @@ export const characters: Character[] = [
         type: '抉择',
         difficulty: 2,
         scene: palaceHall,
+        act: 3,
+        age: 63,
+        prologue: [
+          '贞观八年，你六十三岁。足疾犯了，走路要扶。',
+          '朝会散时，陛下亲自把你送到殿门，站在阶上看你上车。',
+          '回家路上，你把《六军镜》的稿子翻出来，让儿子收好。第二天上表，请致仕。',
+        ],
         description:
           '灭国之功，位极人臣。御史台已有人上表，称你「权太重、门客众」。陛下待你依旧亲厚，但朝堂上的眼神变了。',
         choices: [
@@ -1291,6 +1651,7 @@ export const characters: Character[] = [
     difficulty: '进阶',
     start: { zhi: 86, zheng: 35, wu: 58, tong: 30, mei: 98, yi: 72 },
     estate: { shiming: 88 },
+    acts: ['入朝', '从乱', '遇赦'],
     events: [
       {
         id: 'hanlin',
@@ -1300,6 +1661,13 @@ export const characters: Character[] = [
         type: '主线',
         difficulty: 2,
         scene: palaceHall,
+        act: 1,
+        age: 41,
+        prologue: [
+          '天宝元年，一道诏书从长安送到南陵，说召你入京。',
+          '你把那件白袍翻出来，袖口已经磨破了。妻子在灯下补，说：这一回，别再喝酒。',
+          '入京那天，太子宾客贺知章来看你。你把《蜀道难》递过去。他读了三遍，抬头说：你莫非是天上的谪仙人。',
+        ],
         description:
           '你奉诏入京，天子降辇步迎，亲手调羹。沉香亭畔牡丹正开，乐师捧着金花笺等你落笔；殿角站着高力士，他的靴子擦得能照见人影。这一首诗，写的是花，也是往后十年的路。',
         choices: [
@@ -1350,6 +1718,13 @@ export const characters: Character[] = [
         type: 'Boss',
         difficulty: 3,
         scene: nightRaid,
+        act: 2,
+        age: 56,
+        prologue: [
+          '至德二载正月，永王李璘从江陵起兵东下。他送来一封聘书，附银五百两。',
+          '你五十六岁，隐居庐山。妻子说别去。你把聘书读到「扫清江汉」四个字，停住了。',
+          '山下有兵过境的声音，响了半夜。你想了三天，还是下了山。',
+        ],
         description:
           '安史乱起，两京陷落。永王李璘以勤王之名起兵江陵，三次遣使请你入幕。江上战船连绵百里，幕中人人说这是再造唐室的功业；而北边，肃宗已命高适为淮南节度使，讨伐的诏书正在路上。高适是你的旧友。',
         choices: [
@@ -1400,6 +1775,13 @@ export const characters: Character[] = [
         type: '精英',
         difficulty: 2,
         scene: riverMist,
+        act: 3,
+        age: 58,
+        prologue: [
+          '乾元二年三月，你走到白帝城，病得走不动了。',
+          '长流夜郎的路还剩一半。押送的差役说，前面的路更难走，你自己想清楚。',
+          '这天早上，峡里起了风。忽然有人从江上追来，举手喊：有赦。',
+        ],
         description:
           '流放夜郎，溯江而上已一年有余。船到白帝城下，驿使送来一纸赦书：关中大旱，改元大赦，死罪从流、流以下悉放。同船的人跪下来哭。江面忽然宽了，前面是三峡，后面是长安。',
         choices: [
@@ -1459,6 +1841,7 @@ export const characters: Character[] = [
     difficulty: '挑战',
     start: { zhi: 88, zheng: 45, wu: 30, tong: 32, mei: 76, yi: 92 },
     estate: { shiming: 68 },
+    acts: ['求仕', '流离', '草堂'],
     events: [
       {
         id: 'changan',
@@ -1468,6 +1851,13 @@ export const characters: Character[] = [
         type: '主线',
         difficulty: 2,
         scene: palaceFlank,
+        act: 1,
+        age: 35,
+        prologue: [
+          '天宝六载，长安的冬天冷得厉害。你在城南租了一间漏雨的屋子。',
+          '你在长安住了十年，应过一次进士，落第。后来又赴制举，李林甫上表说「野无遗贤」。',
+          '这一年你三十五岁。案上的诗稿堆得很高，米缸见了底。',
+        ],
         description:
           '你三十五六岁，客居长安已近十年。今年制举，天子诏「有一艺者皆得诣京师」，你与天下士子同赴考场。放榜那日，宰相李林甫上表贺「野无遗贤」—— 一个也没录取。家中来信说，幼子已经饿病了。',
         choices: [
@@ -1518,6 +1908,13 @@ export const characters: Character[] = [
         type: 'Boss',
         difficulty: 3,
         scene: dawnGate,
+        act: 2,
+        age: 45,
+        prologue: [
+          '至德二载三月，你被叛军困在长安。城破半年了，春天还是来了。',
+          '你在街上遇见一个旧识，两个人都愣了一下 —— 他以为你早就逃出去了。',
+          '回家路上，草木长得比人高。你站在自家门口，认出那棵树，认不出门口的人。',
+        ],
         description:
           '长安陷落已半年。你被叛军俘获，因官小未被囚禁，困在城中。三月，草木深得能没过人；你站在曲江边，听见远处胡笳，家里捎不来一封信。凤翔那边，肃宗的新朝廷正在收拢人心 —— 逃出去，是投奔；留下来，是活着。',
         choices: [
@@ -1568,6 +1965,13 @@ export const characters: Character[] = [
         type: '精英',
         difficulty: 2,
         scene: scrollStudy,
+        act: 3,
+        age: 49,
+        prologue: [
+          '上元二年八月，成都的风刮了一夜。',
+          '早上你去看草堂，屋顶的茅草被卷走大半，挂在对面的树上。邻村的孩子抱走几束，你追不上。',
+          '你坐在没有顶的屋子里，忽然想起长安那些漏雨的夜。',
+        ],
         description:
           '成都浣花溪畔的草堂，是靠严武与亲友接济才盖起来的。八月秋风怒号，卷走屋顶三重茅；南村的孩子抱着茅草跑进竹林，你追不动，回来对着漏雨的屋子坐到天亮。案上还有半张纸，够写一首诗。',
         choices: [
@@ -1995,6 +2399,138 @@ export const characters: Character[] = [
   },
 ]
 
+/* ── 名臣档 ──
+   每一幕收场，幕府会空出一个位子。谁能来，先看你自己到了什么份上：
+   智不足以识人，他递来的第一封信就写着「另请高明」。
+   六维不够，才需要亲自登门 —— 那时要打的不是他，
+   是他心里那句「凭什么」。 */
+
+export const retainers: Retainer[] = [
+  /* 李世民 · 第一幕（晋阳起兵之后，秦王府初开） */
+  {
+    id: 'fangxuanling',
+    name: '房玄龄',
+    title: '隋 · 隰城尉',
+    characterId: 'taizong',
+    act: 1,
+    seal: '房',
+    portrait: '/images/npcs/fangxuanling.jpg',
+    hesitate: '「我是隋家的官。你起兵那日，我还在渭北收税。」',
+    require: { zhi: 78, zheng: 74 },
+    boon: '每有表奏，驻马立成 —— 从此你的文书不再压案。',
+    effect: { zhi: 3, zheng: 4 },
+    opponentId: 'qinfang',
+  },
+  {
+    id: 'duruyi',
+    name: '杜如晦',
+    title: '秦王府 · 兵曹参军',
+    characterId: 'taizong',
+    act: 1,
+    seal: '杜',
+    portrait: '/images/npcs/duruyi.jpg',
+    hesitate: '「房乔已在你帐下。议事他一人足矣，我去做什么？」',
+    require: { zheng: 92 },
+    boon: '房谋杜断 —— 议到难处，他一言定夺。',
+    effect: { zheng: 5, yi: 3 },
+    opponentId: 'qindu',
+  },
+  {
+    id: 'yuchigong',
+    name: '尉迟敬德',
+    title: '刘武周旧部 · 降将',
+    characterId: 'taizong',
+    act: 1,
+    seal: '尉',
+    portrait: '/images/npcs/yuchijingde.jpg',
+    hesitate: '「我降的是形势，不是心。你要我带兵，先把这句话解了。」',
+    require: { wu: 84, yi: 76 },
+    boon: '单骑夺槊 —— 阵前他替你挡的那一下，值一条命。',
+    effect: { wu: 6, tong: 2 },
+    opponentId: 'qinyuchi',
+  },
+
+  /* 李世民 · 第二幕（玄武门之后，新君即位） */
+  {
+    id: 'weizheng',
+    name: '魏征',
+    title: '太子洗马 · 旧东宫',
+    characterId: 'taizong',
+    act: 2,
+    seal: '魏',
+    portrait: '/images/characters/weizheng.jpg',
+    hesitate: '「我曾劝太子早除你。你现在要用我 —— 敢听我说真话么？」',
+    require: { zheng: 90, yi: 86 },
+    boon: '以谏为镜 —— 他每顶你一次，你的错就少一次。',
+    effect: { zheng: 5, yi: 6 },
+    opponentId: 'qinwei',
+  },
+  {
+    id: 'lijing',
+    name: '李靖',
+    title: '行军总管 · 卫国公',
+    characterId: 'taizong',
+    act: 2,
+    seal: '李',
+    portrait: '/images/characters/lijing.jpg',
+    hesitate: '「用兵之人不宜久在禁中。你要我入幕，得先说明白：是要我打仗，还是要我听话。」',
+    require: { tong: 92 },
+    boon: '阴山雪夜 —— 他打的仗，从不用打第二遍。',
+    effect: { tong: 7, zhi: 3 },
+    opponentId: 'qinli',
+  },
+  {
+    id: 'zhangsun',
+    name: '长孙无忌',
+    title: '秦王府 · 妻兄',
+    characterId: 'taizong',
+    act: 2,
+    seal: '长',
+    portrait: '/images/npcs/zhangshunhou.jpg',
+    hesitate: '「我是你的妻兄，你还要试我？」',
+    require: { zheng: 84, mei: 78 },
+    boon: '定策之功 —— 满朝无人敢先开口时，他先开口。',
+    effect: { zheng: 4, mei: 4 },
+    opponentId: 'qinzhang',
+  },
+]
+
+/* ── 过幕校准 ──
+   一个人不会因为打输一仗就永远废掉。十年过去，旧伤结痂，
+   筋骨也在变：三十岁比二十岁沉得住，五十岁比三十岁少些气力。
+   所以每进一幕，六维先向「他的底子」回归一段，再按年纪加减。
+
+   这条曲线就是「成长」本身 —— 它和你在一幕里被打掉多少无关，
+   只和时间有关。 */
+
+/** 过幕时的回归系数：把本幕的亏损补回七成 */
+export const ACT_RECOVER = 0.7
+
+/** 按岁数算的成长。三十上下长筋骨与见识，四十之后长定力，短气力 */
+export const ageDrift = (age: number): Partial<FacultyState> => {
+  if (age < 30) return { wu: 2, tong: 2, zhi: 1, yi: 1 }
+  if (age < 45) return { zhi: 2, zheng: 2, tong: 1, yi: 2 }
+  if (age < 60) return { zhi: 2, zheng: 2, yi: 3, wu: -2 }
+  return { zhi: 1, zheng: 1, yi: 3, wu: -4, tong: -2 }
+}
+
+/** 进下一幕时的六维：向底子回归 + 年岁加减 + 幕府助益 */
+export const advanceFaculties = (
+  current: FacultyState,
+  base: FacultyState,
+  nextAge: number,
+  boons: Effects = {},
+): FacultyState => {
+  const drift = ageDrift(nextAge)
+  const next = { ...current }
+  for (const key of facultyKeys) {
+    const recovered = current[key] + (base[key] - current[key]) * ACT_RECOVER
+    const grown = recovered + (drift[key] ?? 0) + (boons[key] ?? 0)
+    next[key] = Math.max(12, Math.min(100, Math.round(grown)))
+  }
+  return next
+}
+
 /* ── 进度与解锁 ── */
 
 /** 事件按公元纪年正序渲染；解锁以「上一则已完成」为准 */
@@ -2005,6 +2541,63 @@ export const orderedEvents = (character: Character) =>
 
 export const isEventUnlocked = (index: number, completed: number[]) =>
   index === 0 || completed.includes(index - 1)
+
+/* ── 幕 ──
+   目录页不再是一竖列「可选的关卡」，而是三卷：
+   第一幕那几个年轻人与几件事，第二幕、第三幕各自成段。
+   这是「一生」这个说法唯一能落地的排法。 */
+
+export const actOf = (event: GameEvent, index: number): Act =>
+  event.act ?? (((index % 3) + 1) as Act)
+
+export type ActGroup = {
+  act: Act
+  title: string
+  /** 幕内第一则的年份与岁数，用来做卷首的刻度 */
+  span: { fromYear: number; toYear: number; fromAge?: number; toAge?: number }
+  items: { event: GameEvent; index: number }[]
+}
+
+export const actsOf = (character: Character): ActGroup[] => {
+  const groups = new Map<Act, { event: GameEvent; index: number }[]>()
+  character.events.forEach((event, index) => {
+    const act = actOf(event, index)
+    const list = groups.get(act) ?? []
+    list.push({ event, index })
+    groups.set(act, list)
+  })
+
+  return ([1, 2, 3] as Act[])
+    .filter((act) => (groups.get(act)?.length ?? 0) > 0)
+    .map((act) => {
+      const items = (groups.get(act) ?? []).slice().sort((a, b) => a.event.year - b.event.year)
+      const ages = items.map((i) => i.event.age).filter((a): a is number => typeof a === 'number')
+      return {
+        act,
+        title: character.acts?.[act - 1] ?? actOrdinal[act],
+        span: {
+          fromYear: items[0].event.year,
+          toYear: items[items.length - 1].event.year,
+          fromAge: ages[0],
+          toAge: ages[ages.length - 1],
+        },
+        items,
+      }
+    })
+}
+
+/** 幕内共有几则 —— 过场用「第二幕 · 二之一」这种说法 */
+export const actTally = (character: Character, index: number) => {
+  const groups = actsOf(character)
+  const act = actOf(character.events[index], index)
+  const group = groups.find((g) => g.act === act)
+  const at = group?.items.findIndex((i) => i.index === index) ?? 0
+  return { act, title: group?.title ?? '', at: at + 1, of: group?.items.length ?? 1 }
+}
+
+/** 跨到下一幕了吗 —— 幕间要求贤 */
+export const crossesAct = (character: Character, from: number, to: number) =>
+  actOf(character.events[from], from) !== actOf(character.events[to], to)
 
 export const completedCount = (character: Character, completed: number[]) =>
   character.events.filter((_, i) => completed.includes(i)).length

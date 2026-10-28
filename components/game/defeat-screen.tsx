@@ -192,11 +192,7 @@ export function DefeatScreen({
             <ActFall
               character={character}
               event={event}
-              line={
-                broken.length
-                  ? `${RESOURCE_LABEL[collapsed]}先破，护甲一薄，刀就落在身上。`
-                  : '护甲挡不住，气力也就尽了。'
-              }
+              line="气力见底，这一则就走不下去了。"
             />
           )}
           {stage === 1 && (
@@ -358,22 +354,22 @@ function ActWhy({
   const rows = [
     {
       title: `气力见底 ${vigor} / ${maxVigor}`,
-      body: '气力就是你的命。他的招先落在国力上，护甲挡不住的那一部分，一点一点扣在气力里 —— 扣到零，这一则就走不下去了。',
+      body: '气力就是你的命，他的每一手都直接扣在这里 —— 扣到零，这一则就走不下去了。',
     },
     {
-      title: `${label}先被磨穿`,
-      body: `${start[collapsed]} → ${Math.max(0, resources[collapsed])}，这一局净折 ${Math.max(0, drop)} 点。护甲越薄，同一个招透进气力的越多；这一维空了，他再打这里就是刀刀着肉。`,
-    },
-    {
-      title: `硬吃 ${tally.taken} 手，只化了 ${tally.answered} 手`,
+      title: `硬吃 ${tally.taken} 手，只闪过 ${tally.answered} 手`,
       body:
         tally.taken > tally.answered
-          ? '他亮出来的意图大多原样落了下来。读得出来却挡不住，通常是因为手上没有对得上「破」字的牌。'
-          : '化解的并不比他落下的少 —— 但你为了挡，出的牌只伤他一半，气力一直压不下去。',
+          ? '他的招大多原样落了下来。躲不开，多半不是手里没有避牌，而是心力先花在了刀上 —— 攻守共用一条，贪一刀就少一次闪。'
+          : '你躲得不少，可闪避也在花心力 —— 挡得越多，这一回合能打出去的就越少，他的气力一直压不下去。',
     },
     {
       title: `他的气力还剩 ${hp} / ${maxHp}`,
-      body: `溃败线在 ${opponent.breakAt}。差 ${Math.max(0, hp - opponent.breakAt)} 点就能让他退 —— 守与攻互斥，这个差值就是「你守得太久」的价钱。`,
+      body: `溃败线在 ${opponent.breakAt}，差 ${Math.max(0, hp - opponent.breakAt)} 点就能让他退。心力只有四点：留一点保命，还是全押在刀上，这一局的差价就在这里。`,
+    },
+    {
+      title: '心力只在下一回合回来',
+      body: '每回合四点，出牌与闪避共用；花光就只能结束回合，下回合开头才回满。手里那张避牌不是随时能打的 —— 心力不够，它只是一张纸。',
     },
   ]
 

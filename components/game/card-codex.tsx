@@ -4,19 +4,27 @@ import { useMemo, useState } from 'react'
 import { BookOpen, Lock, ScrollText, Sparkles, X } from 'lucide-react'
 import { CardFace } from './card-face'
 import {
-  cardTypeTone,
+  cardInfoText,
   gradeTone,
+  kindName,
   playCards,
   rarityLabel,
   rarityTone,
   type MemoryCard,
   type PlayCard,
 } from '@/lib/cards'
-import { findCharacter, resourceLabel, type ResourceKey } from '@/lib/game-data'
+import { findCharacter } from '@/lib/game-data'
 import { cn } from '@/lib/utils'
 import { playSound } from '@/lib/audio'
 
 type Tab = 'cards' | 'memories'
+
+/** 一句话说清这一手落多少 —— 只报数，不复述规矩（规矩上面已经写过了） */
+function payloadOf(card: PlayCard) {
+  if ((card.damage ?? 0) > 0) return `伤害 ${card.damage}`
+  if ((card.heal ?? 0) > 0) return `${card.kind === 'dodge' ? '化解一击 · 回气' : '回气'} +${card.heal}`
+  return card.kind === 'dodge' ? '化解一击' : '改写规矩'
+}
 
 export function CardCodex({
   open,
@@ -47,10 +55,16 @@ export function CardCodex({
   ]
 
   const groups: { label: string; items: PlayCard[] }[] = [
+    {
+      label: '特殊牌 · 改写规矩的那几张',
+      items: playCards.filter((c) => c.kind === 'special'),
+    },
     ...dynastyTitles
       .map((d) => ({
         label: d.label,
-        items: playCards.filter((c) => !c.characterId && (c.dynasty ?? 'all') === d.id),
+        items: playCards.filter(
+          (c) => !c.characterId && c.kind !== 'special' && (c.dynasty ?? 'all') === d.id,
+        ),
       }))
       .filter((g) => g.items.length > 0),
     ...Array.from(new Set(playCards.filter((c) => c.characterId).map((c) => c.characterId!))).map((id) => ({
@@ -74,7 +88,7 @@ export function CardCodex({
           <div className="min-w-0">
             <h2 className="font-display text-xl leading-none tracking-[0.2em] text-paper">牌 库</h2>
             <p className="mt-1 text-[10px] tracking-widest text-paper/45">
-              策略卡 {ownedCount} / {playCards.length} · 记忆卡 {memories.length}
+              基础牌与特殊牌 {ownedCount} / {playCards.length} · 记忆卡 {memories.length}
             </p>
           </div>
 
@@ -86,7 +100,7 @@ export function CardCodex({
                 setActive(null)
               }}
             >
-              策略卡
+              卡牌
             </TabButton>
             <TabButton
               active={tab === 'memories'}
@@ -175,31 +189,23 @@ export function CardCodex({
                   <span className={cn('rounded-[2px] border px-1.5 py-0.5 text-[9.5px]', rarityTone[active.rarity], active.rarity === 'epic' ? 'text-rust' : 'text-gold')}>
                     {rarityLabel[active.rarity]}
                   </span>
-                  <span className={cn('rounded-[2px] border px-1.5 py-0.5 text-[9.5px] tracking-widest', cardTypeTone[active.type])}>
-                    {active.type} · {active.domain}
+                  <span className="rounded-[2px] border border-paper/25 px-1.5 py-0.5 text-[9.5px] tracking-widest text-paper/75">
+                    {kindName[active.kind]}
+                    {active.domain ? ` · ${active.domain}` : ''}
                   </span>
                   <span className="text-[10px] text-paper/40">{active.era}</span>
                 </div>
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-paper/75">{active.text}</p>
+                <p className="mt-1.5 text-[11.5px] leading-relaxed text-paper/75">{cardInfoText(active)}</p>
                 <p className="mt-1.5 flex gap-1.5 text-[11px] leading-relaxed text-gold/85">
                   <ScrollText className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   <span>{active.lore}</span>
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-paper/45">
-                  <span>心力 {active.cost}</span>
+                  <span className="text-[oklch(0.78_0.09_240)]">心力 {active.cost}</span>
                   <span aria-hidden="true">·</span>
-                  <span>伤其气力 {active.power ?? 0}</span>
-                  {active.counters?.length ? (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-gold/75">可破 {active.counters.join('、')}</span>
-                    </>
-                  ) : null}
-                  {(Object.entries(active.effects ?? {}) as [ResourceKey, number][]).map(([key, delta]) => (
-                    <span key={key}>
-                      {resourceLabel(key)} {delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`}
-                    </span>
-                  ))}
+                  <span>{payloadOf(active)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{active.era}</span>
                 </div>
               </div>
               <button

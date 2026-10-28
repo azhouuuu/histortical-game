@@ -22,6 +22,7 @@ export function ChapterBridge({
   characterName,
   previousName,
   note,
+  crossing,
   sound,
   onDone,
 }: {
@@ -35,6 +36,8 @@ export function ChapterBridge({
   previousName: string
   /** 比如新解锁的记忆卡 */
   note?: string
+  /** 跨幕：这不是「下一则」，是「十年之后」。过场该把这句话说出来 */
+  crossing?: { title: string; years: number; age?: number; fromAge?: number }
   sound: { muted: boolean; volume: number }
   onDone: () => void
 }) {
@@ -223,6 +226,26 @@ export function ChapterBridge({
 
       {/* 底部：三则的进度与去路 */}
       <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-6 pb-8 sm:pb-10">
+        {/* 跨幕：把「过了多少年」摆到最显眼的位置。
+            年号是噪音，岁数才是信号 —— 玩家在这里第一次知道自己几岁了 */}
+        {crossing && (
+          <div
+            className="animate-veil-rise flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1"
+            style={{ animationDelay: '760ms' }}
+          >
+            <span className="text-[10.5px] tracking-[0.34em] text-gold/75">
+              {crossing.title}
+            </span>
+            <span className="font-display text-[clamp(19px,2.3vw,28px)] leading-none tracking-[0.14em] text-paper/88">
+              {crossing.years > 0 ? `+${crossing.years} 年` : '同年'}
+            </span>
+            {crossing.age ? (
+              <span className="text-[13px] tracking-[0.18em] text-paper/70 tabular-nums">
+                {crossing.fromAge ? `你 ${crossing.fromAge} 岁 → ${crossing.age} 岁` : `你 ${crossing.age} 岁`}
+              </span>
+            ) : null}
+          </div>
+        )}
         {note && (
           <span
             className="animate-veil-rise text-[10px] tracking-[0.26em] text-gold/55"

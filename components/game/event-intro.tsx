@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, FastForward, SkipForward } from 'lucide-react'
-import type { Character, GameEvent } from '@/lib/game-data'
+import { actOrdinal, type Character, type GameEvent } from '@/lib/game-data'
 import { introOf, npcOf, type DialogueLine } from '@/lib/dialogue'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/utils'
@@ -29,7 +29,13 @@ const CHAR_MS = 26
  * 再交给出牌 —— 牌因此有了对手。
  */
 export function EventIntro({ character, event, eventIndex, total, sound, onDone }: EventIntroProps) {
-  const lines = useMemo<DialogueLine[]>(() => introOf(event.id), [event.id])
+  /* 开场白分两截：先是这一段的「前情」（prologue），再是对白。
+     前情用旁白读 —— 它讲的是「你当时在哪儿、多大、手里有什么」，
+     有了这三句，后面那句对白才不是凭空冒出来的。 */
+  const lines = useMemo<DialogueLine[]>(() => {
+    const pre = (event.prologue ?? []).map((text) => ({ who: 'narrator' as const, text }))
+    return [...pre, ...introOf(event.id)]
+  }, [event.id, event.prologue])
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState(0)
   const [closing, setClosing] = useState(false)
@@ -199,6 +205,18 @@ export function EventIntro({ character, event, eventIndex, total, sound, onDone 
 
       {/* ── 事件名（压在画面上方，像题头） ── */}
       <div className="relative z-10 mt-3 px-4 sm:mt-4 sm:px-8">
+        {/* 幕次与岁数是这一页最该先看到的两个词 —— 它们把「一则」变成「一段人生」 */}
+        {event.act && (
+          <p className="animate-veil-rise mb-1 flex flex-wrap items-baseline gap-x-2 text-[10px] tracking-[0.36em] text-gold/60">
+            <span>{actOrdinal[event.act]}</span>
+            {character.acts?.[event.act - 1] && (
+              <span className="text-paper/45">{character.acts[event.act - 1]}</span>
+            )}
+            {typeof event.age === 'number' && (
+              <span className="text-paper/35 tabular-nums">· 你 {event.age} 岁</span>
+            )}
+          </p>
+        )}
         <h1 className="font-display text-[26px] leading-none text-paper/90 drop-shadow-[0_2px_12px_oklch(0_0_0/0.9)] sm:text-[34px]">
           {event.name}
         </h1>

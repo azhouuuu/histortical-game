@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import type { GameEvent } from '@/lib/game-data'
+import { ENERGY_PER_TURN } from '@/lib/duel'
+import { turnsOf } from '@/lib/opponents'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/utils'
 
@@ -22,17 +24,23 @@ export function DecisionVeil({
   goal,
   eventIndex,
   sound,
+  onReveal,
   onDone,
 }: {
   event: GameEvent
   goal: number
   eventIndex: number
   sound: { muted: boolean; volume: number }
+  /** 黑幕刚开始淡出 —— 底下那张牌桌此刻跟着淡入，两边交叉溶解 */
+  onReveal?: () => void
   onDone: () => void
 }) {
   const [leaving, setLeaving] = useState(false)
   /** 刚挂上的半秒里不接招：免得过场最后那一下点击直接把它点掉 */
   const ready = useRef(false)
+  const gone = useRef(false)
+  const revealRef = useRef(onReveal)
+  revealRef.current = onReveal
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -42,12 +50,12 @@ export function DecisionVeil({
   }, [])
 
   const close = useCallback(() => {
-    if (!ready.current) return
-    setLeaving((prev) => {
-      if (prev) return prev
-      playSound('page', sound)
-      return true
-    })
+    if (!ready.current || gone.current) return
+    gone.current = true
+    playSound('page', sound)
+    /* 先说「牌桌可以露了」，再让自己开始淡出：顺序反了就是黑幕没了、牌桌还没来 */
+    revealRef.current?.()
+    setLeaving(true)
   }, [sound])
 
   /* 淡出结束后才交棒，避免牌局被硬切出来 */
@@ -175,7 +183,7 @@ export function DecisionVeil({
           className="animate-veil-rise mt-5 text-[11px] leading-relaxed tracking-[0.24em] text-paper/45"
           style={{ animationDelay: '700ms' }}
         >
-          局势目标 {goal} · 三回合 · 心力三枚
+          局势目标 {goal} · {turnsOf(event.difficulty)} 回合 · 心力 {ENERGY_PER_TURN} 点
           <span aria-hidden="true" className="mx-2 text-paper/20">
             ｜
           </span>

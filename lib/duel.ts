@@ -1,30 +1,26 @@
-import type { PlayCard } from './cards'
-import type { ResourceKey, ResourceState } from './game-data'
+import type { CardDomain, PlayCard } from './cards'
+import type { FacultyState, ResourceKey } from './game-data'
 
 /* ── 对局 ──
    一条人物线上的每一则事件，都是一场和某个具体历史人物的对决。
-   牌不再是「把国力推高一点」，而是「怎么应对他下一步要做的这件事」。
 
-   为什么要有对手：
-   一张牌只有在「对手要干什么」的语境下才有意义。
-   「他两回合后要断我粮道」→「所以我出屯田」是博弈；
-   「打这张加 3 点威望」是记账。记账不产生手感，博弈才产生。
+   规则只有六条：
+     1. 你每回合有四点心力。出牌要花心力，心力用完就出不了牌，只能结束回合
+     2. 打出的攻击牌会飞到画面正中：他若还有闪避，就闪开（这一手白打）；
+        闪避用尽，就实打实挨一下
+     3. 他的六路守备不一样 —— 他武备厚，你的武力牌就打不出全额；
+        他的弱点那一路守备最薄，专打那里最疼
+     4. 你按「结束回合」，他才出手。他每出一招，你有一次机会用闪避牌挡下 ——
+        但闪避也要心力。心力见底，手里攥着闪避牌也躲不开
+     5. 心力只在下一回合开头恢复，这一回合花光了就是花光了
+     6. 他的气力压到溃败线，他就退了；你的气力归零，这一则就失手了
 
-   规则只有五条：
-     1. 对手每回合公开他要做什么（意图）—— 读得出来，才算得上对局
-     2. 牌分战力与克属 —— 打出后撞向意图
-     3. 克上了，意图作废，但这张牌只伤他一半
-        没克上，牌伤他全额，但他的意图原样砸在你身上
-        —— 守与攻必须互斥，否则永远存在一个不必选择的最优解
-     4. 民心、国库、军力、威望是你的四层护甲。国力越厚，同一刀挡下来的越多，
-        挡不住的部分才伤到气力
-     5. 气力归零，这一则就失手了。某一维被磨到见底，那一维就再挡不住什么
-   弱点维：他打这一维更狠（×1.5），护甲磨得也更快。 */
+   为什么攻与守要共用一条心力：
+   能打多少，取决于你留了多少。每一次贪刀，都是在拿下一回合的命换。 */
 
 export type IntentKind = '冲阵' | '压阵' | '断粮' | '进谗' | '结党' | '煽动' | '攻心' | '固守'
 
-/** 七类意图各自的落点 —— 每一维都有人打，六维才都活得起来。
-    固守不打人，只回气力，target 仅占位。 */
+/** 八类意图各自的落点 —— 现在只作叙事用：他这一手冲着你的哪一维来 */
 export const intentTarget: Record<IntentKind, ResourceKey> = {
   冲阵: 'wu',
   压阵: 'tong',
@@ -50,9 +46,9 @@ export const intentTone: Record<IntentKind, string> = {
 export type Intent = {
   kind: IntentKind
   target: ResourceKey
-  /** 造成多少国力损失 */
+  /** 他在这一手上使多大力气 */
   damage: number
-  /** 固守时恢复多少气力 */
+  /** 固守时他自己回多少气力 */
   heal?: number
   /** 预告：他会怎么做 */
   reveal: string
@@ -71,7 +67,7 @@ export type Opponent = {
   hp: number
   /** 溃败线：气力降到这个数以下，他就退了 */
   breakAt: number
-  /** 弱点：他在这一维上挨打更狠，打你时也更狠（×1.5） */
+  /** 弱点：这一路他守得最薄，打这里最疼 */
   weak: ResourceKey
   /** 意图池 */
   intents: Intent[]
@@ -83,53 +79,111 @@ export type Opponent = {
 
 /** 一局打几回合 */
 export const DUEL_TURNS = 4
-export const ENERGY_PER_TURN = 3
+/** 每回合的心力 —— 攻与守共用这一条 */
+export const ENERGY_PER_TURN = 4
 export const HAND_SIZE = 5
-/** 教学局的手牌：三张，其中一张必能破他第一手 */
+/** 教学局的手牌：三张 */
 export const TUTORIAL_HAND = 3
+/** 他每回合能闪几次。只有一次，所以他挡得住你的第一刀，挡不住第二刀 */
+export const FOE_DODGE = 1
 
-/**
- * 意图伤害 → 国力损耗的换算。
- *
- * 意图上写的「7」是他在这一手上下多少力气；落到国力上要乘这个数 ——
- * 一手就能削掉国库二十点，护甲才有被砸穿的紧迫感。
- * 数值标定见下方说明：不挡必死、会挡能赢。
- */
-export const DAMAGE_SCALE = 3
+/** 六路守备：他这一路守得厚，你这一路就打不穿 */
+export type Guard = Record<CardDomain, number>
 
-/**
- * 一条意图落在你身上的实际结果。
- *
- * 界面（意图条、战报）与结算（endTurn）都必须走这一个函数，
- * 否则牌桌上写 −16、血条上掉 −24，玩家第一眼就会觉得「对不上」。
- */
-export function intentHit(intent: Intent, weak: ResourceKey) {
-  const base = Math.round(intent.damage * DAMAGE_SCALE)
-  const isWeak = intent.target === weak && intent.damage > 0
-  const final = isWeak ? Math.round(base * 1.5) : base
-  return { base, final, weak: isWeak }
+export const CARD_DOMAINS: CardDomain[] = ['武力', '统率', '智力', '政治', '魅力', '意志']
+
+/** 六维 → 伤害的六路 */
+export const domainFaculty: Record<CardDomain, keyof FacultyState> = {
+  智力: 'zhi',
+  政治: 'zheng',
+  武力: 'wu',
+  统率: 'tong',
+  魅力: 'mei',
+  意志: 'yi',
+}
+
+const RESOURCE_DOMAIN: Record<ResourceKey, CardDomain> = {
+  zhi: '智力',
+  zheng: '政治',
+  wu: '武力',
+  tong: '统率',
+  mei: '魅力',
+  yi: '意志',
+}
+
+/** 意图 → 它属于哪一路。他惯用哪一路，哪一路就守得厚；他的牌也照这一路配图 */
+export const intentDomain: Record<IntentKind, CardDomain> = {
+  冲阵: '武力',
+  压阵: '统率',
+  断粮: '统率',
+  进谗: '政治',
+  结党: '政治',
+  煽动: '魅力',
+  攻心: '智力',
+  固守: '意志',
+}
+
+/** 他这一局的守备，从他的招反推：惯用武力的人，武备最厚。
+ *  弱点那一路反过来砍到四成 —— 「打他的软处」从此有数可算。 */
+export function guardOf(opponent: Opponent): Guard {
+  const count: Record<CardDomain, number> = {
+    武力: 0,
+    统率: 0,
+    智力: 0,
+    政治: 0,
+    魅力: 0,
+    意志: 0,
+  }
+  opponent.intents.forEach((intent) => {
+    count[intentDomain[intent.kind]] += 1
+  })
+  const total = Math.max(1, opponent.intents.length)
+  const soft = RESOURCE_DOMAIN[opponent.weak]
+  const guard = {} as Guard
+  for (const domain of CARD_DOMAINS) {
+    const share = count[domain] / total
+    let value = 8 + Math.round(share * 70)
+    if (domain === soft) value = Math.round(value * 0.4)
+    guard[domain] = Math.max(6, Math.min(45, value))
+  }
+  return guard
+}
+
+/** 你打他这一手，实打实能落多少 */
+export function damageOf(state: DuelState, card: PlayCard): number {
+  const base = card.damage ?? 0
+  if (card.rule === 'allIn') return base * Math.max(1, state.energy)
+  const domain = card.domain ?? '武力'
+  const own = state.stats[domainFaculty[domain]] ?? 60
+  /* 你的底子在这一路越厚，这一手越沉：52 → ×0.97，70 → ×1.03 */
+  const ownFactor = 0.82 + own / 350
+  const guard = card.rule === 'pierce' ? 0 : (state.guard[domain] ?? 0)
+  return Math.max(2, Math.round(base * ownFactor * (1 - guard / 100)))
+}
+
+/** 这一手会不会被他闪开 */
+export function willBeDodged(state: DuelState, card: PlayCard): boolean {
+  if (card.rule === 'pierce' || card.rule === 'lockout') return false
+  return state.foeDodge > 0 && (card.damage ?? 0) > 0
 }
 
 /**
- * 护甲的软硬。
- *
- * 国力不是一堵墙，是一层甲：国库越厚，同一刀挡下来的越多；
- * 某一维被磨到见底，那一维就再也挡不住什么，每一刀都直接落在气力上。
- * 这样四维在整局里一直有事可做，而不是「满血/暴毙」两态。
+ * 一条意图落在你身上的实际结果。
+ * 他的力气（damage）折成你的失血；打在你的弱点上，多疼四成。
  */
-export const ARMOR_SOFT = 50
+export const DAMAGE_SCALE = 0.95
 
-/** 一刀落在国力上，能挡下多少、透多少 */
-export function armorSplit(final: number, armor: number) {
-  const ratio = armor <= 0 ? 0 : armor / (armor + ARMOR_SOFT)
-  const absorbed = Math.min(Math.max(0, armor), Math.round(final * ratio))
-  return { absorbed, leak: Math.max(0, final - absorbed) }
+export function intentHit(intent: Intent, weak: ResourceKey) {
+  const base = Math.max(2, Math.round(intent.damage * DAMAGE_SCALE))
+  const isWeak = intent.target === weak && intent.damage > 0
+  const final = isWeak ? Math.round(base * 1.4) : base
+  return { base, final, weak: isWeak }
 }
 
 /** 你这一局的气力 —— 真正的血 */
 export const DEFAULT_VIGOR = 30
 
-export type DuelPhase = 'play' | 'won' | 'lost' | 'drawn'
+export type DuelPhase = 'play' | 'foe' | 'won' | 'lost' | 'drawn'
 
 export type DuelState = {
   turn: number
@@ -137,16 +191,24 @@ export type DuelState = {
   hp: number
   maxHp: number
   breakAt: number
-  /** 你的气力 —— 这一局真正的血，归零即失手 */
+  /** 你的气力 */
   vigor: number
   maxVigor: number
-  /** 本局已经被打穿的护甲维（国力归零）。破甲不致命，但那一维再挡不住任何东西 */
-  broken: ResourceKey[]
-  /** 本回合末要发动的意图 —— 早早就亮给玩家看 */
-  pending: Intent[]
-  /** 哪几条已经被化解，不再生效 */
-  answered: number[]
+  /** 心力：这一回合还能使多大力气 */
   energy: number
+  maxEnergy: number
+  /** 你的六维 —— 决定你这一路打出多少 */
+  stats: FacultyState
+  /** 他的六路守备 */
+  guard: Guard
+  /** 本回合他要出的招 —— 早就亮给你看 */
+  pending: Intent[]
+  /** 哪几条已经被你闪过 */
+  answered: number[]
+  /** 他这一回合还能闪几次 */
+  foeDodge: number
+  /** 他出手走到第几条 */
+  foeIndex: number
   hand: PlayCard[]
   draw: PlayCard[]
   discard: PlayCard[]
@@ -158,11 +220,11 @@ export type DuelState = {
 }
 
 export type DuelTally = {
-  /** 化解了几条意图 */
-  answered: number
-  /** 硬吃了几条 */
+  /** 闪过几招 */
+  dodged: number
+  /** 硬吃几招 */
   taken: number
-  /** 共掉了多少国力 */
+  /** 一共掉了多少气力 */
   loss: number
   /** 打掉对手多少气力 */
   damage: number
@@ -171,7 +233,7 @@ export type DuelTally = {
 }
 
 export const emptyTally = (): DuelTally => ({
-  answered: 0,
+  dodged: 0,
   taken: 0,
   loss: 0,
   damage: 0,
@@ -191,11 +253,7 @@ function shuffle<T>(list: T[]): T[] {
  * 亮意图：从池里抽 perTurn 条，尽量不和上一回合重复同一种。
  * 固守不进连抽——连续固守会让对局空转。
  */
-function rollIntents(
-  opponent: Opponent,
-  previous: Intent[],
-  turn: number,
-): Intent[] {
+function rollIntents(opponent: Opponent, previous: Intent[], turn: number): Intent[] {
   const pool = shuffle(opponent.intents)
   const picked: Intent[] = []
   const prevKinds = new Set(previous.map((i) => i.kind))
@@ -210,261 +268,327 @@ function rollIntents(
   return picked.map((i) => ({ ...i }))
 }
 
-function refillDraw(state: DuelState): DuelState {
-  if (state.draw.length > 0 || state.discard.length === 0) return state
-  return { ...state, draw: shuffle(state.discard), discard: [] }
-}
-
-function drawTo(state: DuelState, count: number): DuelState {
-  let next = refillDraw(state)
-  let draw = [...next.draw]
-  let discard = [...next.discard]
-  const hand = [...next.hand]
-  for (let i = 0; i < count; i += 1) {
+/**
+ * 发一手牌。
+ *
+ * 比对手慢一步，就永远躲不开他那两下 —— 所以每回合摸到的手里
+ * 至少留一张闪避牌：牌堆里翻得到就换进来。
+ * 这不是放水，是不让「没摸到避牌」变成输掉一局的唯一原因。
+ */
+function drawHand(state: DuelState, count: number): DuelState {
+  let draw = [...state.draw]
+  let discard = [...state.discard]
+  const hand: PlayCard[] = []
+  const take = () => {
     if (draw.length === 0) {
-      if (discard.length === 0) break
+      if (discard.length === 0) return null
       draw = shuffle(discard)
       discard = []
     }
-    const card = draw.pop()
-    if (card) hand.push(card)
+    return draw.pop() ?? null
   }
-  return { ...next, draw, discard, hand }
+  for (let i = 0; i < count; i += 1) {
+    const card = take()
+    if (!card) break
+    hand.push(card)
+  }
+  /* 一张避牌都没有：把牌堆里最近的一张避牌换进手里 */
+  if (!hand.some((c) => c.kind === 'dodge')) {
+    const at = draw.findIndex((c) => c.kind === 'dodge')
+    if (at >= 0 && hand.length > 0) {
+      const swap = draw.splice(at, 1)[0]
+      hand[hand.length - 1] = swap
+    }
+  }
+  return { ...state, draw, discard, hand }
 }
 
 /** 开局：洗牌、发手牌、亮第一次意图 */
 export function startDuel(
   opponent: Opponent,
   deck: PlayCard[],
-  vigor = DEFAULT_VIGOR,
-  /** 教学局：只发三张牌、每回合只亮一条意图、气力加厚。
-      第一局不该教人算账，只该让人摸到「读意图 → 出破牌 → 看结果」这个动作 */
-  tutorial = false,
+  opts: {
+    vigor?: number
+    stats?: FacultyState
+    /** 教学局：只发三张牌、每回合只亮一条意图、气力加厚 */
+    tutorial?: boolean
+    /** 这一局给几回合 —— 三回合的短局，他的气力按比例压一点 */
+    turns?: number
+  } = {},
 ): DuelState {
+  const { vigor = DEFAULT_VIGOR, stats, tutorial = false, turns = DUEL_TURNS } = opts
+  /* 三回合的短局本来就少一次出手，气力再不压，这一局根本打不完 */
+  const span = turns <= 3 ? 0.84 : 1
   const pile = shuffle(deck)
-  const foe = tutorial ? { ...opponent, perTurn: 1 as const } : opponent
-  const pending = rollIntents(foe, [], 1)
+  const baseFaculties: FacultyState =
+    stats ?? ({ zhi: 60, zheng: 60, wu: 60, tong: 60, mei: 60, yi: 60 } as FacultyState)
 
-  let hand: PlayCard[]
-  if (tutorial && pending.length > 0) {
-    /* 三张里必有一张能破这一手 —— 先让他做成一次，再谈代价 */
-    const kind = pending[0].kind
-    const hit = pile.findIndex((c) => (c.counters ?? []).includes(kind))
-    const first = pile.splice(hit >= 0 ? hit : 0, 1)[0]
-    hand = [first, ...pile.splice(0, TUTORIAL_HAND - 1)]
-  } else {
-    hand = pile.splice(0, HAND_SIZE)
-  }
-
+  const full = Math.round(opponent.hp * span)
+  /* 教学局：把他的气力压到「再打两下就退」的位置 ——
+     第一局的目的是让人做完那三个动作，不是卡在「差 5 点」上 */
+  const maxHp = tutorial ? Math.min(full, opponent.breakAt + 8) : full
   const base: DuelState = {
     turn: 1,
-    hp: opponent.hp,
-    maxHp: opponent.hp,
-    breakAt: opponent.breakAt,
+    hp: maxHp,
+    maxHp,
+    /* 教学局的溃败线抬四分：第一局不该让人卡在「差一点」上 */
+    breakAt: tutorial ? opponent.breakAt + 4 : opponent.breakAt,
     vigor,
     maxVigor: vigor,
-    broken: [],
-    pending,
-    answered: [],
     energy: ENERGY_PER_TURN,
-    hand,
+    maxEnergy: ENERGY_PER_TURN,
+    stats: baseFaculties,
+    guard: guardOf(opponent),
+    /* 开局不亮他这一回合要干什么 —— 他出什么，只有他出手的那一刻才知道 */
+    pending: [],
+    answered: [],
+    foeDodge: FOE_DODGE,
+    foeIndex: 0,
+    hand: [],
     draw: pile,
     discard: [],
     played: [],
     phase: 'play',
     tutorial,
   }
-  return base
+  const dealt = drawHand(base, tutorial ? TUTORIAL_HAND : HAND_SIZE)
+  return { ...dealt, hand: dealt.hand }
 }
 
 export type PlayOutcome = {
   card: PlayCard
-  /** 撞上的意图；没撞上为 null */
-  countered: Intent | null
-  /** 对气力造成的伤害 */
+  kind: 'attack' | 'heal' | 'special'
+  /** 花掉几点心力 */
+  spent: number
+  /** 落到他身上的伤 */
   damage: number
+  /** 被他闪开了 */
+  dodged: boolean
+  /** 回气多少 */
+  healed: number
+  /** 先声：他剩下的闪避作废 */
+  locked: boolean
 }
 
-/** 这张牌此刻能不能化解某条还没被化解的意图 */
-export function counterOf(state: DuelState, card: PlayCard): Intent | null {
-  const tags = card.counters ?? []
-  return (
-    state.pending.find(
-      (intent, index) =>
-        !state.answered.includes(index) &&
-        intent.damage > 0 &&
-        tags.includes(intent.kind),
-    ) ?? null
-  )
+export type PlayRefusal = 'phase' | 'energy' | 'reaction' | 'exhausted'
+
+/** 这张牌现在能不能打 —— 牌桌上的禁用态与提示都看这一个判断 */
+export function canPlay(state: DuelState, card: PlayCard): PlayRefusal | null {
+  if (state.phase !== 'play') return 'phase'
+  if (card.kind === 'dodge') return 'reaction'
+  const spend = card.rule === 'allIn' ? state.energy : card.cost
+  if (card.rule === 'allIn' && state.energy <= 0) return 'exhausted'
+  if (state.energy < spend) return 'energy'
+  if (!state.hand.some((c) => c.id === card.id)) return 'phase'
+  return null
 }
 
-/**
- * 出一张牌。
- * 克上了：那条意图作废，但这张牌只伤他一半 —— 顾了防守就顾不上杀。
- * 没克上：全额伤害，可他那一手会原封不动落到你的国力上。
- */
+/** 出一张牌。
+ *  攻击：他闪得开就白打，闪不开就掉气力。
+ *  回复：把气力往回捞。
+ *  特殊：按 rule 改写这一手。 */
 export function playCard(
   state: DuelState,
   card: PlayCard,
 ): { state: DuelState; outcome: PlayOutcome } | null {
-  if (state.phase !== 'play') return null
-  if (state.energy < card.cost) return null
-  if (!state.hand.some((c) => c.id === card.id)) return null
+  if (canPlay(state, card)) return null
 
-  const hitIndex = state.pending.findIndex(
-    (intent, index) =>
-      !state.answered.includes(index) &&
-      intent.damage > 0 &&
-      (card.counters ?? []).includes(intent.kind),
-  )
-  const countered = hitIndex >= 0 ? state.pending[hitIndex] : null
-  const base = card.power ?? 4
-  const damage = countered ? Math.max(1, Math.round(base * 0.5)) : base
+  const spend = card.rule === 'allIn' ? state.energy : card.cost
+  const healed =
+    card.kind === 'heal' || card.rule === 'recover'
+      ? Math.min(card.heal ?? 0, state.maxVigor - state.vigor)
+      : 0
+
+  let damage = 0
+  let dodged = false
+  let foeDodge = state.foeDodge
+  let locked = false
+
+  if (card.kind === 'attack' || card.kind === 'special') {
+    if (willBeDodged(state, card)) {
+      dodged = true
+      foeDodge -= 1
+    } else {
+      damage = damageOf(state, card)
+      if (card.rule === 'lastStand') {
+        const low = Math.max(0, state.maxVigor - state.vigor)
+        damage += Math.floor(low / 6) * 3
+      }
+    }
+    /* 先声：他剩下的闪避一并作废 —— 这一手之后，那张重牌才落得下去 */
+    if (card.rule === 'lockout') {
+      locked = state.foeDodge > 0
+      foeDodge = 0
+    }
+  }
+
   const hp = Math.max(0, state.hp - damage)
-
-  const hand = [...state.hand]
-  const index = hand.findIndex((c) => c.id === card.id)
-  if (index >= 0) hand.splice(index, 1)
+  const vigor = Math.min(state.maxVigor, state.vigor + healed)
+  const hand = state.hand.filter((c) => c.id !== card.id)
 
   const next: DuelState = {
     ...state,
     hp,
+    vigor,
     hand,
+    foeDodge: Math.max(0, foeDodge),
     discard: [...state.discard, card],
     played: [...state.played, card],
-    energy: state.energy - card.cost,
-    answered: countered ? [...state.answered, hitIndex] : state.answered,
+    energy: state.energy - spend,
     phase: hp <= state.breakAt ? 'won' : state.phase,
   }
 
-  return { state: next, outcome: { card, countered, damage } }
+  return {
+    state: next,
+    outcome: {
+      card,
+      kind: card.kind === 'attack' ? 'attack' : card.kind === 'heal' ? 'heal' : 'special',
+      spent: spend,
+      damage,
+      dodged,
+      healed,
+      locked,
+    },
+  }
 }
 
-/** 不出牌直接结束回合 —— 允许，但意图会全部砸下来 */
+/** 心力见底 —— 这一回合再出不了牌了。
+ *  避牌不算：它本来就是留给他的，不是这一回合的出手。 */
+export function isSpent(state: DuelState): boolean {
+  if (state.phase !== 'play') return false
+  if (state.energy <= 0) return true
+  return !state.hand.some((card) => card.kind !== 'dodge' && canPlay(state, card) === null)
+}
+
 export function canEndTurn(state: DuelState): boolean {
   return state.phase === 'play'
 }
 
-export type DuelEvent =
-  | {
-      type: 'hit'
-      intent: Intent
-      target: ResourceKey
-      /** 这一手落在你身上的总伤害 */
-      damage: number
-      /** 被护甲吃掉的部分 */
-      absorbed: number
-      /** 打穿护甲、落到气力上的部分 */
-      leak: number
-      weak: boolean
-    }
-  | { type: 'heal'; intent: Intent; amount: number }
-  | { type: 'saved'; intent: Intent }
+/* ── 他出手 ── */
+
+export type FoeStep = {
+  index: number
+  intent: Intent
+  /** 落到你身上的伤 */
+  damage: number
+  /** 他自己回多少 */
+  heal: number
+  weak: boolean
+}
+
+/** 他这一手正在打来 —— 还没结算 */
+export function currentFoeStep(state: DuelState, opponent: Opponent): FoeStep | null {
+  if (state.phase !== 'foe') return null
+  const intent = state.pending[state.foeIndex]
+  if (!intent) return null
+  if (intent.heal) {
+    return { index: state.foeIndex, intent, damage: 0, heal: intent.heal, weak: false }
+  }
+  const { final, weak } = intentHit(intent, opponent.weak)
+  return { index: state.foeIndex, intent, damage: final, heal: 0, weak }
+}
+
+export type FoeEvent =
+  | { type: 'dodged'; intent: Intent; index: number }
+  | { type: 'hit'; intent: Intent; index: number; damage: number; weak: boolean }
+  | { type: 'heal'; intent: Intent; index: number; amount: number }
 
 /**
- * 收回合：没被化解的意图依次落地，然后进入下一回合。
+ * 结束你的回合，轮到他。
  *
- * 落点先砸护甲（四维），护甲吃不下才伤气力 —— 所以「保住哪一维」
- * 是有代价的选择，而不是一次性的血条。气力归零才失手。
+ * 他这一手是**此刻才从自己的招里抽出来的**，不是早就摆在台面上的预告。
+ * 抽到什么，只有牌飞过来的那一瞬才知道 —— 所以你留的那点心力，
+ * 是留给「万一」，不是留给「已知」。
  */
-export function endTurn(
+export function beginFoeTurn(state: DuelState, opponent: Opponent): DuelState {
+  if (state.phase !== 'play') return state
+  const pending = rollIntents(
+    state.tutorial ? { ...opponent, perTurn: 1 } : opponent,
+    state.pending,
+    state.turn,
+  )
+  return { ...state, phase: 'foe', foeIndex: 0, pending, answered: [] }
+}
+
+/**
+ * 结算他这一手。
+ * dodge 传一张闪避牌＝你躲开了；传 null＝硬吃。
+ * 心力不够，闪避牌根本打不出来 —— 这就是「蓝条空了躲不开」。
+ */
+export function resolveFoeStep(
   state: DuelState,
-  resources: ResourceState,
   opponent: Opponent,
   left: number,
-): { state: DuelState; resources: ResourceState; events: DuelEvent[]; phase: DuelPhase } {
-  /* 出手即定胜负。
-     气力一旦压到溃败线，他这一手就来不及使出来了 —— 否则「固守回气」
-     会把他从溃败线后面救回来，玩家明明打崩了他，却判成僵持。 */
-  if (state.hp <= state.breakAt) {
-    return {
-      state: { ...state, phase: 'won' },
-      resources,
-      events: [],
-      phase: 'won',
+  dodge: PlayCard | null = null,
+): { state: DuelState; event: FoeEvent | null; advanced: boolean } {
+  const step = currentFoeStep(state, opponent)
+  if (!step) return { state, event: null, advanced: false }
+
+  let next: DuelState = { ...state }
+  let event: FoeEvent
+
+  const usable = dodge && dodge.kind === 'dodge' && state.energy >= dodge.cost && state.hand.some((c) => c.id === dodge.id)
+
+  if (usable && step.damage > 0) {
+    const healed = Math.min(dodge.heal ?? 0, state.maxVigor - state.vigor)
+    next = {
+      ...next,
+      energy: state.energy - dodge.cost,
+      vigor: Math.min(state.maxVigor, state.vigor + healed),
+      hand: state.hand.filter((c) => c.id !== dodge.id),
+      discard: [...state.discard, dodge],
+      answered: [...state.answered, step.index],
+    }
+    event = { type: 'dodged', intent: step.intent, index: step.index }
+  } else if (step.heal > 0) {
+    next = { ...next, hp: Math.min(state.maxHp, state.hp + step.heal) }
+    event = { type: 'heal', intent: step.intent, index: step.index, amount: step.heal }
+  } else {
+    next = { ...next, vigor: Math.max(0, state.vigor - step.damage) }
+    event = {
+      type: 'hit',
+      intent: step.intent,
+      index: step.index,
+      damage: step.damage,
+      weak: step.weak,
     }
   }
 
-  const events: DuelEvent[] = []
-  const nextRes: ResourceState = { ...resources }
-  const broken = [...state.broken]
-  let hp = state.hp
-  let vigor = state.vigor
-
-  state.pending.forEach((intent, index) => {
-    if (state.answered.includes(index)) {
-      events.push({ type: 'saved', intent })
-      return
-    }
-    if (intent.heal) {
-      hp = Math.min(state.maxHp, hp + intent.heal)
-      events.push({ type: 'heal', intent, amount: intent.heal })
-      return
-    }
-    const { final, weak } = intentHit(intent, opponent.weak)
-    const armor = Math.max(0, nextRes[intent.target])
-    const { absorbed, leak } = armorSplit(final, armor)
-    nextRes[intent.target] = armor - absorbed
-    vigor = Math.max(0, vigor - leak)
-    /* 这一维护甲被磨穿：记下来，战报与败局页都要讲 */
-    if (absorbed > 0 && nextRes[intent.target] <= 0 && !broken.includes(intent.target)) {
-      broken.push(intent.target)
-    }
-    events.push({ type: 'hit', intent, target: intent.target, damage: final, absorbed, leak, weak })
-  })
-
-  /* 先看他退没退：这一手打出去的同时，他那一边也在挨 */
-  if (hp <= state.breakAt) {
-    return {
-      state: { ...state, hp, vigor, broken, phase: 'won' },
-      resources: nextRes,
-      events,
-      phase: 'won',
-    }
+  const foeIndex = state.foeIndex + 1
+  if (foeIndex < state.pending.length) {
+    return { state: { ...next, foeIndex }, event, advanced: false }
   }
 
-  /* 再看你有没有垮。气力见底 = 你撑不住了 */
-  if (vigor <= 0) {
-    return {
-      state: { ...state, hp, vigor, broken, phase: 'lost' },
-      resources: nextRes,
-      events,
-      phase: 'lost',
-    }
+  /* 他打完了：先看他退没退，再看你垮没垮，再看回合用尽 */
+  if (next.hp <= next.breakAt) {
+    return { state: { ...next, foeIndex, phase: 'won' }, event, advanced: true }
   }
-
-  /* 回合用尽：他没退，你也没垮 —— 这一则成了僵局 */
+  if (next.vigor <= 0) {
+    return { state: { ...next, foeIndex, phase: 'lost' }, event, advanced: true }
+  }
   if (state.turn >= left) {
-    return {
-      state: { ...state, hp, vigor, broken, phase: 'drawn' },
-      resources: nextRes,
-      events,
-      phase: 'drawn',
-    }
+    return { state: { ...next, foeIndex, phase: 'drawn' }, event, advanced: true }
   }
 
-  const advanced: DuelState = {
-    ...state,
+  /* 下一回合：心力回满，手牌重发 */
+  const fresh: DuelState = {
+    ...next,
     turn: state.turn + 1,
-    hp,
-    vigor,
-    broken,
-    energy: ENERGY_PER_TURN,
-    played: [],
+    phase: 'play',
+    energy: state.maxEnergy,
+    foeIndex: 0,
+    foeDodge: FOE_DODGE,
     answered: [],
-    discard: [...state.discard, ...state.hand],
+    played: [],
+    discard: [...next.discard, ...next.hand],
     hand: [],
-  }
-  const refilled = drawTo(advanced, state.tutorial ? TUTORIAL_HAND : HAND_SIZE)
-  const next: DuelState = {
-    ...refilled,
     pending: rollIntents(
       state.tutorial ? { ...opponent, perTurn: 1 } : opponent,
       state.pending,
       state.turn + 1,
     ),
   }
-  return { state: next, resources: nextRes, events, phase: 'play' }
+  return { state: drawHand(fresh, state.tutorial ? TUTORIAL_HAND : HAND_SIZE), event, advanced: true }
 }
 
 /** 三条结局里，只有「胜」算走通 */
@@ -472,6 +596,7 @@ export const isWin = (phase: DuelPhase) => phase === 'won'
 
 export const phaseLabel: Record<DuelPhase, string> = {
   play: '对峙',
+  foe: '他出手',
   won: '胜',
   lost: '失手',
   drawn: '未竟',
@@ -481,7 +606,7 @@ export function hpRatio(state: DuelState): number {
   return state.maxHp === 0 ? 0 : state.hp / state.maxHp
 }
 
-/** 当前这条意图是不是还没被化解 —— 用来给意图条上色 */
+/** 当前这条意图是不是还没被闪过 */
 export function isOpen(state: DuelState, index: number): boolean {
   return !state.answered.includes(index)
 }

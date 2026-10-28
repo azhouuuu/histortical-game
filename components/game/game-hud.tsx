@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { ArrowLeft, HelpCircle, Layers, Save, Settings } from 'lucide-react'
+import { ArrowLeft, ChevronRight, HelpCircle, Layers, Save, Settings } from 'lucide-react'
 import { resourcesMeta, type Character, type ResourceState } from '@/lib/game-data'
 
 type GameHudProps = {
@@ -15,6 +15,8 @@ type GameHudProps = {
   onCodex?: () => void
   /** 玩法说明 —— 牌桌右上角那个问号 */
   onHelp?: () => void
+  /** 人物志：六维、身外之物、名臣都收在那里，牌桌不再摊着 */
+  onSheet?: () => void
   /** 牌桌上四维改由护甲条承载，顶栏不再重复一遍 */
   hideResources?: boolean
 }
@@ -29,8 +31,29 @@ export function GameHud({
   onSettings,
   onCodex,
   onHelp,
+  onSheet,
   hideResources,
 }: GameHudProps) {
+  const card = (
+    <>
+      <span className="relative size-9 shrink-0 overflow-hidden rounded-sm ring-1 ring-gold/60">
+        {character.portrait ? (
+          <Image src={character.portrait} alt="" fill sizes="36px" className="object-cover object-top" />
+        ) : (
+          <span className="flex size-full items-center justify-center bg-ink font-display text-lg text-paper/70">
+            {character.seal}
+          </span>
+        )}
+      </span>
+      <div className="min-w-0 text-left">
+        <p className="truncate font-display text-lg leading-tight text-paper">{character.name}</p>
+        <p className="truncate text-[11px] tracking-widest text-paper/50">
+          {character.className} · 第 {eventIndex + 1} / {total} 则
+        </p>
+      </div>
+    </>
+  )
+
   return (
     <header className="relative z-20 bg-[linear-gradient(to_bottom,oklch(0.12_0.01_50/0.86)_0%,oklch(0.12_0.01_50/0.55)_55%,transparent_100%)] pb-6">
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 pt-3 sm:gap-4 sm:px-6">
@@ -43,23 +66,22 @@ export function GameHud({
           <span className="hidden tracking-widest sm:inline">返回</span>
         </button>
 
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="relative size-9 shrink-0 overflow-hidden rounded-sm ring-1 ring-gold/60">
-            {character.portrait ? (
-              <Image src={character.portrait} alt="" fill sizes="36px" className="object-cover object-top" />
-            ) : (
-              <span className="flex size-full items-center justify-center bg-ink font-display text-lg text-paper/70">
-                {character.seal}
-              </span>
-            )}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-display text-lg leading-tight text-paper">{character.name}</p>
-            <p className="truncate text-[11px] tracking-widest text-paper/50">
-              {character.className} · 第 {eventIndex + 1} / {total} 则
-            </p>
-          </div>
-        </div>
+        {onSheet ? (
+          <button
+            type="button"
+            onClick={onSheet}
+            aria-label={`人物志 · ${character.name}`}
+            className="group flex min-w-0 items-center gap-2.5 rounded-sm px-1 py-0.5 text-left transition-colors hover:bg-paper/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+          >
+            {card}
+            <span className="hidden shrink-0 items-center gap-0.5 text-[10px] tracking-[0.16em] text-paper/30 transition-colors group-hover:text-gold/70 sm:flex">
+              人物志
+              <ChevronRight className="size-3" aria-hidden="true" />
+            </span>
+          </button>
+        ) : (
+          <div className="flex min-w-0 items-center gap-2.5">{card}</div>
+        )}
 
         {!hideResources && (
           <ul aria-label="六维才具" className="mx-auto hidden items-center gap-1 lg:flex">

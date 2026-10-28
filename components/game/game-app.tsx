@@ -8,14 +8,21 @@ import { EventSelect } from './event-select'
 import { EventIntro } from './event-intro'
 import { DecisionVeil } from './decision-veil'
 import { ChapterBridge } from './chapter-bridge'
+import { RecruitScreen } from './recruit-screen'
 import { GameScreen, type EventResult } from './game-screen'
 import { DefeatScreen } from './defeat-screen'
 import { EndingScreen } from './ending-screen'
 import { CardCodex } from './card-codex'
+import { CharacterSheet } from './character-sheet'
 import { SettingsDialog } from './settings-dialog'
 import { SaveDialog } from './save-dialog'
 import {
+  actOf,
+  actOrdinal,
+  actTally,
+  advanceFaculties,
   charactersOfDynasty,
+  crossesAct,
   defaultSettings,
   dynasties,
   findCharacter,
@@ -24,12 +31,15 @@ import {
   initialResources,
   initialSaves,
   resourcesMeta,
+  retainersOf,
+  type Act,
   type Character,
   type Dynasty,
   type EstateKey,
   type EstateState,
   type GameEvent,
   type GameSettings,
+  type Retainer,
   type ResourceKey,
   type ResourceState,
   type Effects,
@@ -100,9 +110,13 @@ export function GameApp() {
   const [introFor, setIntroFor] = useState<number | null>(null)
   /** 对白收束之后、「请做出决策」那一层黑幕 */
   const [veil, setVeil] = useState(false)
+  /** 黑幕开始散的时候才让牌桌露出来 —— 硬切会让敌方画像与手牌一齐涌上来，像卡了一下 */
+  const [boardReady, setBoardReady] = useState(true)
   /** 一则收录之后、下一则开演之前的接缝 */
   const [bridge, setBridge] = useState<{
     recorded: number
+    /** 刚收录的是哪一则 —— 跨幕判定要用 */
+    from: number
     previousName: string
     note?: string
     next: { index: number; name: string } | null
@@ -125,6 +139,8 @@ export function GameApp() {
   const [collection, setCollection] = useState<string[]>(starterCardIds)
   const [memories, setMemories] = useState<MemoryCard[]>([])
   const [codexOpen, setCodexOpen] = useState(false)
+  /** 人物志：六维与身外之物从牌桌上撤下来，收到这里 */
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [saveMode, setSaveMode] = useState<'save' | 'load' | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -132,6 +148,14 @@ export function GameApp() {
   const [hydrated, setHydrated] = useState(false)
   /** 第一局：走教学模式（三张手牌、每回合一条意图、三步提示） */
   const [tutorial, setTutorial] = useState(false)
+  /** 幕间求贤：非空时压过一切，先把人招了再进下一幕 */
+  const [recruit, setRecruit] = useState<{
+    act: Act
+    from: number
+    next: { index: number; name: string }
+  } | null>(null)
+  /** 已入幕的名臣 —— 他们的助益已算进六维，这里只留档给结局页 */
+  const [retainers, setRetainers] = useState<Retainer[]>([])
 
   /* 存档与设置落到本地，刷新后不丢 */
   useEffect(() => {
@@ -245,6 +269,8 @@ export function GameApp() {
     setDefeat(null)
     setRetryNonce((n) => n + 1)
     setRun(emptyRun())
+    setRecruit(null)
+    setRetainers([])
     setCompleted((prev) => ({ ...prev, [next.id]: prev[next.id] ?? [] }))
     setPicks((prev) => ({ ...prev, [next.id]: prev[next.id] ?? [] }))
     /* 三则本来就是一条线：择人之后直接开演第一则，不停在目录页 */
@@ -405,6 +431,7 @@ export function GameApp() {
     /* 不再退回目录页、也不再弹 toast —— 收录的结果交给过场自己说 */
     setBridge({
       recorded,
+      from: eventIndex,
       previousName: current.name,
       note: gained.length ? `新卡已录 ·「${gained.map((c) => c.name).join('」「')}」` : undefined,
       next: next ? { index: eventIndex + 1, name: next.name } : null,
@@ -569,6 +596,7 @@ export function GameApp() {
             setIntroFor(null)
             setView('game')
             /* 牌局先垫在黑幕底下，幕散时直接看到案上的牌 */
+            setBoardReady(false)
             setVeil(true)
           }}
         />
@@ -580,6 +608,7 @@ export function GameApp() {
           goal={goalOf((character.events[eventIndex] ?? character.events[0]).difficulty)}
           eventIndex={eventIndex}
           sound={sound}
+          onReveal={() => setBoardReady(true)}
           onDone={() => setVeil(false)}
         />
       )}
@@ -592,19 +621,98 @@ export function GameApp() {
           note={bridge.note}
           next={bridge.next}
           characterName={character.name}
+          crossing={(() => {
+            if (!bridge.next) return undefined
+            const to = bridge.next.index
+            if (!crossesAct(character, bridge.from, to)) return undefined
+            const fromEvent = character.events[bridge.from]
+            const toEvent = character.events[to]
+            return {
+              title: character.acts?.[actOf(toEvent, to) - 1] ?? '',
+              years: Math.max(0, toEvent.year - fromEvent.year),
+              age: toEvent.age,
+              fromAge: fromEvent.age,
+            }
+          })()}
           sound={sound}
           onDone={() => {
+            const pending = bridge
             setBridge(null)
-            if (bridge.next) {
-              /* 直接进下一则的开场对白，中间不再回目录 */
-              setEventIndex(bridge.next.index)
-              setIntroFor(bridge.next.index)
-              setView('game')
-              /* 下一则的「开局国力」就是此刻的国力 —— 战败重挑要还到这里 */
-              setEntryResources(resources)
-              setRetryNonce((n) => n + 1)
-            } else {
+            if (!pending.next) {
               setView('ending')
+              return
+            }
+            const to = pending.next.index
+            const fromAct = actOf(character.events[pending.from], pending.from)
+            /* 跨幕：先按年岁校准六维，再求贤。
+               顺序不能反 —— 刚打完一局必然是残血，用过幕前的数值去判门槛，
+               等于「上一仗打得差，这一朝就没人肯来」，那不是史实，是 bug。 */
+            if (
+              crossesAct(character, pending.from, to) &&
+              retainersOf(character.id, fromAct).length > 0
+            ) {
+              const nextAge = character.events[to].age ?? 30
+              const carried = advanceFaculties(
+                resources,
+                character.start ?? initialResources,
+                nextAge,
+              )
+              setResources(carried)
+              setEntryResources(carried)
+              setRecruit({ act: fromAct, from: pending.from, next: pending.next })
+              return
+            }
+            setEventIndex(to)
+            setIntroFor(to)
+            setView('game')
+            /* 下一则的「开局国力」就是此刻的国力 —— 战败重挑要还到这里 */
+            setEntryResources(resources)
+            setRetryNonce((n) => n + 1)
+          }}
+        />
+      )}
+
+      {recruit && character && (
+        <RecruitScreen
+          character={character}
+          act={recruit.act}
+          nextAct={(recruit.act + 1) as Act}
+          nextActTitle={
+            recruit.act === 1
+              ? (character.acts?.[1] ?? '')
+              : recruit.act === 2
+                ? (character.acts?.[2] ?? '')
+                : '下一幕'
+          }
+          faculties={resources}
+          deck={deck}
+          after={`${actOrdinal[recruit.act]} · ${character.acts?.[recruit.act - 1] ?? ''} · ${character.events[recruit.from ?? 0]?.year ?? ''}`}
+          sound={sound}
+          onDone={(fac, joined) => {
+            const to = recruit.next.index
+            const nextAge = character.events[to].age ?? 30
+            /* 六维在过幕那一刻已经按年岁校准过了，这里只叠幕府助益 ——
+               招揽对局里被打掉的那点，算这一场「登门」的代价 */
+            const nextFac = { ...fac }
+            for (const r of joined) {
+              if (!r.effect) continue
+              for (const key of facultyKeys) {
+                const delta = r.effect[key]
+                if (delta) nextFac[key] = Math.max(12, Math.min(100, nextFac[key] + delta))
+              }
+            }
+            setResources(nextFac)
+            setEntryResources(nextFac)
+            setRetainers(joined)
+            setRecruit(null)
+            setEventIndex(to)
+            setIntroFor(to)
+            setView('game')
+            setRetryNonce((n) => n + 1)
+            if (joined.length) {
+              showToast(
+                `幕府新入 · ${joined.map((r) => r.name).join('、')}｜你 ${nextAge} 岁`,
+              )
             }
           }}
         />
@@ -618,7 +726,6 @@ export function GameApp() {
           event={character.events[eventIndex] ?? character.events[0]}
           nextEventName={character.events[eventIndex + 1]?.name}
           resources={resources}
-          estate={estate}
           deck={deck}
           opponent={
             opponentOf((character.events[eventIndex] ?? character.events[0]).id) ?? fallbackOpponent
@@ -627,7 +734,7 @@ export function GameApp() {
           showHints={settings.historyHints}
           sound={sound}
           tutorial={tutorial}
-          onApply={applyEffects}
+          revealed={boardReady}
           onRecord={recordChoice}
           onContinue={finishEvent}
           onBack={() => {
@@ -637,6 +744,7 @@ export function GameApp() {
           onSave={() => setSaveMode('save')}
           onSettings={() => setSettingsOpen(true)}
           onCodex={() => setCodexOpen(true)}
+          onSheet={() => setSheetOpen(true)}
         />
       )}
 
@@ -699,6 +807,19 @@ export function GameApp() {
             setDefeat(null)
             setView('menu')
           }}
+        />
+      )}
+
+      {sheetOpen && character && (
+        <CharacterSheet
+          character={character}
+          resources={resources}
+          estate={estate}
+          retainers={retainers}
+          act={actOf(character.events[eventIndex] ?? character.events[0], eventIndex)}
+          age={(character.events[eventIndex] ?? character.events[0]).age}
+          sound={sound}
+          onClose={() => setSheetOpen(false)}
         />
       )}
 
