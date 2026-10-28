@@ -1,0 +1,2 @@
+# .gitignore 必须保持 LF：CRLF 会让忽略规则末尾带上 \r 而整条失效
+.gitignore text eol=lf
