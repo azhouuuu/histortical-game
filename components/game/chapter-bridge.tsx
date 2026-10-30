@@ -65,19 +65,25 @@ export function ChapterBridge({
 
   const close = useCallback(() => {
     if (!ready.current) return
-    setLeaving((prev) => {
-      if (prev) return prev
-      playSound('page', { muted: sound.muted, volume: sound.volume })
-      return true
-    })
-  }, [sound.muted, sound.volume])
+    if (leaving) return
+    playSound('page', { muted: sound.muted, volume: sound.volume })
+    setLeaving(true)
+  }, [leaving, sound.muted, sound.volume])
+
+  /* onDone 是父层每次渲染都新建的内联函数，直接写进依赖数组的话，
+     父级一重渲染计时器就被清掉重来，460ms 永远走不完 —— 过场就停在原地了。
+     收进 ref，计时器只认 leaving。 */
+  const doneRef = useRef(onDone)
+  useEffect(() => {
+    doneRef.current = onDone
+  }, [onDone])
 
   /* 淡出完了才交棒，下一则的开场才不会被硬切出来 */
   useEffect(() => {
     if (!leaving) return
-    const id = setTimeout(onDone, 460)
+    const id = setTimeout(() => doneRef.current(), 460)
     return () => clearTimeout(id)
-  }, [leaving, onDone])
+  }, [leaving])
 
   /* 过场不是关卡，没人点也自己走完 */
   useEffect(() => {
@@ -103,7 +109,7 @@ export function ChapterBridge({
       aria-live="polite"
       onClick={close}
       className={cn(
-        'animate-veil-in fixed inset-0 z-[55] flex cursor-pointer items-center justify-center overflow-hidden bg-ink text-paper transition-opacity duration-[450ms] ease-out',
+        'animate-veil-in fixed inset-0 z-[55] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-ink text-paper transition-opacity duration-[450ms] ease-out',
         leaving ? 'pointer-events-none opacity-0' : 'opacity-100',
       )}
     >
@@ -169,13 +175,15 @@ export function ChapterBridge({
       </div>
 
       {/* 三列竖排，自右向左：史笔已落 / 续演 / 下一则 */}
-      <div className="relative z-10 flex flex-row-reverse items-center justify-center gap-7 px-6 sm:gap-12">
+      <div className="relative z-10 my-auto flex flex-row-reverse items-center justify-center gap-7 px-6 pt-16 sm:gap-12 sm:pt-20">
         <div className="flex flex-col items-center">
           {words.map((word, i) => (
             <span
               key={`${word}-${i}`}
               className={cn(
-                'animate-veil-word font-display text-[clamp(44px,6vw,88px)] leading-[1.16]',
+                /* 只按宽度缩放会在矮窗口（分屏、横屏）里把四字顶出屏幕，
+                   这里把高度也算进去：10.5vh × 4 字 ≈ 一半屏高 */
+                'animate-veil-word font-display text-[clamp(30px,min(6vw,10.5vh),88px)] leading-[1.16]',
                 i === words.length - 1
                   ? 'text-gold drop-shadow-[0_0_26px_oklch(0.74_0.09_80/0.42)]'
                   : 'text-paper/92',
@@ -206,7 +214,7 @@ export function ChapterBridge({
             style={{ animationDelay: '560ms' }}
           />
           <div
-            className="animate-veil-rise flex flex-col items-center gap-1 font-display text-[clamp(23px,2.5vw,34px)] leading-[1.3] tracking-[0.24em] text-paper/88"
+            className="animate-veil-rise flex flex-col items-center gap-1 font-display text-[clamp(17px,min(2.5vw,3.8vh),34px)] leading-[1.3] tracking-[0.24em] text-paper/88"
             style={{ animationDelay: '600ms' }}
           >
             {subject.split('').map((c, i) => (
@@ -225,7 +233,7 @@ export function ChapterBridge({
       </div>
 
       {/* 底部：三则的进度与去路 */}
-      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-6 pb-8 sm:pb-10">
+      <div className="relative z-10 mt-6 flex flex-col items-center gap-3 px-6 pb-6 sm:mt-10 sm:pb-10">
         {/* 跨幕：把「过了多少年」摆到最显眼的位置。
             年号是噪音，岁数才是信号 —— 玩家在这里第一次知道自己几岁了 */}
         {crossing && (

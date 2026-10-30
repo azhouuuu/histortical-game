@@ -594,6 +594,35 @@ export function resolveFoeStep(
 /** 三条结局里，只有「胜」算走通 */
 export const isWin = (phase: DuelPhase) => phase === 'won'
 
+/**
+ * 轮到对手、却抽不出招（意图池空、索引越界、手牌重发失败）时的兜底收尾。
+ *
+ * 这种时候 state.phase 已经是 'foe'，而牌桌上的「结束回合」偏偏按
+ * `phase === 'play'` 才启用 —— 没人收尾的话，这一屏就彻底点不动了：
+ * 没有对手的牌打过来，也没有能按的按钮。所以宁可空过这一回合。
+ */
+export function closeEmptyFoeTurn(state: DuelState, left: number): DuelState {
+  if (state.phase !== 'foe') return state
+  if (state.hp <= state.breakAt) return { ...state, phase: 'won' }
+  if (state.vigor <= 0) return { ...state, phase: 'lost' }
+  if (state.turn >= left) return { ...state, phase: 'drawn' }
+
+  const fresh: DuelState = {
+    ...state,
+    turn: state.turn + 1,
+    phase: 'play',
+    energy: state.maxEnergy,
+    foeIndex: 0,
+    foeDodge: FOE_DODGE,
+    answered: [],
+    played: [],
+    discard: [...state.discard, ...state.hand],
+    hand: [],
+    pending: [],
+  }
+  return drawHand(fresh, state.tutorial ? TUTORIAL_HAND : HAND_SIZE)
+}
+
 export const phaseLabel: Record<DuelPhase, string> = {
   play: '对峙',
   foe: '他出手',

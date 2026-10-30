@@ -342,7 +342,7 @@ export function GameApp() {
       }
       setTutorial(false)
     }
-    const current = character.events[eventIndex]
+    const current = character.events[eventIndex] ?? character.events[0]
     const firstClear = !(completed[character.id] ?? []).includes(eventIndex)
     const won = result.phase === 'won'
     /* 失手是死局：这一则不收录、不解锁下一则、不进账，只留一张记着教训的记忆卡 */
@@ -448,7 +448,8 @@ export function GameApp() {
   const handleSlot = (index: number) => {
     if (saveMode === 'save') {
       if (!character) return
-      const current = character.events[eventIndex]
+      const current = character.events[eventIndex] ?? character.events[0]
+      if (!current) return
       setSaves((prev) =>
         prev.map((slot, i) =>
           i === index

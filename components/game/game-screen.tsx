@@ -25,6 +25,7 @@ import {
 import {
   beginFoeTurn,
   canPlay,
+  closeEmptyFoeTurn,
   currentFoeStep,
   damageOf,
   emptyTally,
@@ -279,9 +280,14 @@ export function GameScreen({
   useEffect(() => {
     if (duel.phase !== 'foe' || foe) return
     const step = currentFoeStep(duel, opponent)
-    if (!step) return
-    setFoe({ key: (seq.current += 1), step, result: null })
-  }, [duel, opponent, foe])
+    if (step) {
+      setFoe({ key: (seq.current += 1), step, result: null })
+      return
+    }
+    /* 轮到他却抽不出招：不能让 phase 停在 foe ——
+       「结束回合」是按 play 启用的，这一屏会变成一个按不动的死局 */
+    setDuel((d) => closeEmptyFoeTurn(d, turns))
+  }, [duel, opponent, foe, turns])
 
   /* 他自己回气的那些招：不用问，落了就过 */
   useEffect(() => {
@@ -442,7 +448,13 @@ export function GameScreen({
                           tip === 2 && 'ring-2 ring-gold/55 ring-offset-2 ring-offset-ink',
                         )}
                       >
-                        {lastTurn ? '收 束 此 则' : spent ? '心 力 已 尽 · 结 束' : '结 束 本 回 合'}
+                        {lastTurn
+                          ? '收 束 此 则'
+                          : duel.energy <= 0
+                            ? '心 力 已 尽 · 结 束'
+                            : spent
+                              ? '无 牌 可 出 · 结 束'
+                              : '结 束 本 回 合'}
                         <ChevronRight
                           className="size-3.5 transition-transform group-hover:translate-x-0.5"
                           aria-hidden="true"
@@ -501,7 +513,10 @@ export function GameScreen({
 /** 手牌上方那一句提示：这一回合该怎么花心力 */
 function hintOf(duel: DuelState) {
   if (duel.phase === 'foe') return '他的牌过来了 —— 手里有避牌就能挡'
-  if (isSpent(duel)) return '心力尽了，这一回合再出不了牌'
+  /* 手上只剩避牌时 isSpent 也为真，但心力其实还剩着 —— 别把它说成「心力尽了」 */
+  if (isSpent(duel)) {
+    return duel.energy > 0 ? '手上只剩避牌，这一回合打不出手 —— 结束吧' : '心力尽了，这一回合再出不了牌'
+  }
   if (duel.foeDodge > 0) return '他还能闪一次 —— 先用小牌试他，重的那手才落得下去'
   if (duel.vigor <= duel.maxVigor * 0.4) return '气力见底了，回气的牌比多砍一刀要紧'
   return '他的六路守备不一样 —— 打弱的那一路最疼'
@@ -1277,6 +1292,14 @@ function DuelFinale({
   const lost = duel.phase === 'lost'
   /* 史实不再挤在这一页 —— 点「落笔收卷」才翻到那一册里去 */
   const [stage, setStage] = useState<'summary' | 'history'>('summary')
+  /** 过场可能已经走完但父层没交棒（存档写失败之类），层还在、人看不见。
+      给它换一个 key 重挂，才能在结算页上再点得动「落笔收卷」。 */
+  const [historyKey, setHistoryKey] = useState(0)
+
+  const openHistory = () => {
+    setStage('history')
+    setHistoryKey((k) => k + 1)
+  }
 
   const line = won
     ? opponent.yieldLine
@@ -1316,7 +1339,7 @@ function DuelFinale({
           </header>
 
           <section className="flex flex-1 flex-col items-center justify-center py-3">
-            <div className="animate-duelist-emerge relative flex h-[28vh] max-h-[252px] min-h-[168px] items-stretch justify-center">
+            <div className="animate-duelist-emerge relative flex h-[28vh] max-h-[252px] min-h-[118px] items-stretch justify-center">
               {opponent.portrait ? (
                 <div className="relative h-full w-[212px] shadow-[0_26px_64px_-26px_oklch(0_0_0/0.95)] sm:w-[248px]">
                   <div className="relative h-full w-full bg-[oklch(0.86_0.028_74)] p-[5px]">
@@ -1345,12 +1368,14 @@ function DuelFinale({
                   />
                 </div>
               ) : (
-                /* 没有画像的对手：一团墨里刻他的名字，不做一张空白 */
-                <div className="relative flex h-full w-[240px] items-center justify-center sm:w-[272px]">
+                /* 没有画像的对手：一团墨里刻他的名字，不做一张空白。
+                   宽度跟着屏走、字号跟着宽度收 —— 「王威 · 高君雅」六个字
+                   挤在 240px 里会断成「王威 · 高君 / 雅」 */
+                <div className="relative flex h-full w-[min(88vw,336px)] items-center justify-center sm:w-[min(88vw,384px)]">
                   <span aria-hidden="true" className="absolute inset-0">
                     <InkFace name={opponent.name} showName={false} />
                   </span>
-                  <span className="relative font-display text-[clamp(30px,3.2vw,42px)] leading-none tracking-[0.18em] text-paper/88 [text-shadow:0_0_34px_oklch(0.08_0.01_45/0.95)]">
+                  <span className="relative max-w-full whitespace-nowrap font-display text-[clamp(21px,2.6vw,36px)] leading-none tracking-[0.14em] text-paper/88 [text-shadow:0_0_34px_oklch(0.08_0.01_45/0.95)]">
                     {opponent.name}
                   </span>
                   <span aria-hidden="true" className="pointer-events-none absolute inset-x-7 inset-y-5 border border-paper/10" />
@@ -1410,35 +1435,39 @@ function DuelFinale({
               </span>
             </div>
 
-            {/* 史实搬去下一场过场了 —— 这一页只留一句「另有一册记着」 */}
-            <p
-              className="animate-ending-rise mt-8 max-w-[27em] text-center text-[11.5px] leading-[2.05] tracking-[0.1em] text-paper/38"
+            {/* 说明与出口一起吸在底边：矮窗口里上面的内容会把它们顶出视口，
+                一旦看不见「落笔收卷」，这一局就没有出口了。
+                两样东西同进同出，按钮才不会压在字上 */}
+            <div
+              className="animate-ending-rise sticky bottom-0 z-20 mt-4 flex w-full flex-col items-center gap-3 bg-[linear-gradient(to_top,oklch(0.075_0.008_50)_78%,transparent)] pb-1 pt-4"
               style={{ animationDelay: `${afterLine}ms` }}
             >
-              他退之后，史官提笔。
-              <br />
-              这一年的事，另有一册记着。
-            </p>
+              {/* 史实搬去下一场过场了 —— 这一页只留一句「另有一册记着」 */}
+              {/* 矮屏（分屏、横屏手机）里这句可以省 —— 它只是过渡的余味，
+                  留下来会把按钮和印章挤出屏幕 */}
+              <p className="max-w-[27em] text-center text-[11.5px] leading-[2.05] tracking-[0.1em] text-paper/38 [@media(max-height:620px)]:hidden">
+                他退之后，史官提笔。
+                <br />
+                这一年的事，另有一册记着。
+              </p>
 
-            <div
-              className="animate-ending-rise mt-5 flex flex-wrap items-center justify-center gap-2"
-              style={{ animationDelay: `${afterLine + 300}ms` }}
-            >
-              <button
-                type="button"
-                onClick={() => setStage('history')}
-                className="group flex h-10 flex-1 items-center justify-center gap-2 rounded-sm border border-gold bg-gold/15 px-4 text-[13px] tracking-[0.2em] text-gold transition-all hover:bg-gold hover:text-ink sm:flex-none sm:px-7"
-              >
-                落 笔 收 卷
-                <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={onCatalog}
-                className="flex h-10 items-center rounded-sm border border-paper/20 px-4 text-[11.5px] tracking-[0.18em] text-paper/50 transition-colors hover:border-paper/40 hover:text-paper/80"
-              >
-                回目录
-              </button>
+              <div className="flex w-full flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={openHistory}
+                  className="group flex h-10 flex-1 items-center justify-center gap-2 rounded-sm border border-gold bg-gold/15 px-4 text-[13px] tracking-[0.2em] text-gold transition-all hover:bg-gold hover:text-ink sm:flex-none sm:px-7"
+                >
+                  落 笔 收 卷
+                  <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onCatalog}
+                  className="flex h-10 items-center rounded-sm border border-paper/20 px-4 text-[11.5px] tracking-[0.18em] text-paper/50 transition-colors hover:border-paper/40 hover:text-paper/80"
+                >
+                  回目录
+                </button>
+              </div>
             </div>
           </section>
         </div>
@@ -1447,6 +1476,7 @@ function DuelFinale({
     {/* 史册那一页：盖在结算页之上，翻完之后才真正交棒 */}
     {stage === 'history' && (
       <HistoryInterlude
+        key={historyKey}
         event={event}
         phase={duel.phase === 'won' ? 'won' : duel.phase === 'lost' ? 'lost' : 'drawn'}
         nextEventName={nextEventName}

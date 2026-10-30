@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import { ChevronRight, ScrollText } from 'lucide-react'
 import { playSound } from '@/lib/audio'
@@ -72,12 +72,22 @@ export function HistoryInterlude({
     playSound('page', { muted: sound.muted, volume: sound.volume })
   }, [leaving, sound.muted, sound.volume])
 
-  /* 淡出完了才交棒 */
+  /* 淡出完了才交棒；交完自己从树上摘掉 —— 万一下一层没接住，
+     留下的不该是一个不可见的全屏层，而该是一张干净的结算页。
+     onDone 是父层内联函数，写进依赖会被父级重渲染不断重置计时器，所以收进 ref。 */
+  const [gone, setGone] = useState(false)
+  const doneRef = useRef(onDone)
+  useEffect(() => {
+    doneRef.current = onDone
+  }, [onDone])
   useEffect(() => {
     if (!leaving) return
-    const id = setTimeout(onDone, 440)
+    const id = setTimeout(() => {
+      setGone(true)
+      doneRef.current()
+    }, 440)
     return () => clearTimeout(id)
-  }, [leaving, onDone])
+  }, [leaving])
 
   /* 键盘：空格/回车/→ 翻页，Esc 关全文或直接跳到论曰 */
   useEffect(() => {
@@ -99,6 +109,9 @@ export function HistoryInterlude({
     return () => window.removeEventListener('keydown', onKey)
   }, [beat, close, full, last, next])
 
+  /* 交棒之后这一册就收起来，别留一层看不见的膜盖着结算页 */
+  if (gone) return null
+
   return (
     <div
       role="dialog"
@@ -106,13 +119,16 @@ export function HistoryInterlude({
       aria-live="polite"
       onClick={beat < last ? next : undefined}
       className={cn(
-        'animate-veil-in fixed inset-0 z-[58] overflow-hidden bg-ink text-paper',
+        /* 矮窗口（笔记本分屏、横屏手机）下三拍放不进一屏：允许纵滚，
+           否则第三拍的「续演」会被裁在屏幕外，整层又不响应点击，就成了死局 */
+        'animate-veil-in fixed inset-0 z-[58] overflow-y-auto overscroll-contain bg-ink text-paper',
         beat < last && 'cursor-pointer',
         leaving ? 'pointer-events-none opacity-0 transition-opacity duration-[420ms] ease-out' : '',
       )}
     >
-      {/* ── 底：他退之后的那一幕，退到很远的地方当背景 ── */}
-      <div aria-hidden="true" className="absolute inset-0">
+      {/* ── 底：他退之后的那一幕，退到很远的地方当背景 ──
+          改成 fixed：内容可滚，画不跟着滚，始终铺满一屏 */}
+      <div aria-hidden="true" className="fixed inset-0">
         <div className="animate-slow-push absolute inset-0">
           <Image
             src={event.scene.image}
@@ -146,7 +162,7 @@ export function HistoryInterlude({
       </p>
 
       {/* ── 顶栏 ── */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-4 px-6 pt-6 sm:px-10 sm:pt-8">
+      <div className="fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-4 px-6 pt-6 sm:px-10 sm:pt-8">
         <div className="min-w-0">
           <p className="animate-veil-rise text-[9.5px] tracking-[0.34em] text-gold/60">
             {event.name}
@@ -179,7 +195,7 @@ export function HistoryInterlude({
       </div>
 
       {/* ── 正文：三拍共用一列 ── */}
-      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[48rem] flex-col justify-center px-6 py-24 sm:px-12">
+      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[48rem] flex-col justify-center px-6 py-20 sm:px-12 sm:py-24">
         {beat === 0 && (
           <div key="beat-0" className="flex flex-col items-center text-center">
             <p
@@ -350,7 +366,7 @@ export function HistoryInterlude({
       </div>
 
       {/* ── 底栏：三拍的进度，与随时可翻的全文 ── */}
-      <div className="absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-4 px-6 pb-6 sm:px-10 sm:pb-8">
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-4 px-6 pb-6 sm:px-10 sm:pb-8">
         <button
           type="button"
           onClick={(e) => {
