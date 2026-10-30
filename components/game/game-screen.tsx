@@ -149,16 +149,18 @@ export function GameScreen({
   const [guide, setGuide] = useState(false)
   /** 这一局的令已经递过没有 —— 手动开过一次就不再自动弹 */
   const guideShown = useRef(false)
-  /** 牌桌被黑幕压过没有：挂载时牌桌常是先垫在幕底下的，那时的「可见」不作数 */
+  /** 这一局压过幕没有。牌桌是垫在开场过场与「请做出决策」底下的，挂载时 `revealed`
+      本来就是真 —— 拿它当「牌桌已露面」会骗人。只有它由假转真，才算真正开演。 */
   const wasVeiled = useRef(false)
-  /* 别抢在牌桌露脸之前 —— 幕还没散、牌面还没淡进来就盖上说明，玩家连对手是谁都没看见。
-     所以要等黑幕撤走、牌桌淡入站稳（420ms）之后半拍，再把阵前令递上来。 */
   useEffect(() => {
+    /* 幕还在：认下这一局演过幕，浮层一律压着 */
     if (!revealed) {
       wasVeiled.current = true
       return
     }
-    if (eventIndex !== 0 || guideShown.current || !wasVeiled.current) return
+    if (!wasVeiled.current || eventIndex !== 0 || guideShown.current) return
+    /* 幕散 → 牌面淡入 420ms → 再看一眼对手与手牌，规矩才落下来。
+       这里不能按挂载时间兜底：剧情点多久是玩家说了算，计时器会抢在戏前面响。 */
     const timer = setTimeout(() => {
       /* 这一拍里玩家可能自己点开过问号 —— 那就别再弹第二下 */
       if (guideShown.current) return
@@ -167,16 +169,6 @@ export function GameScreen({
     }, 1600)
     return () => clearTimeout(timer)
   }, [eventIndex, revealed])
-  /* 没有过场的路子（读档直入牌局）：幕不会来，那就按挂载时间递上 */
-  useEffect(() => {
-    if (eventIndex !== 0) return
-    const timer = setTimeout(() => {
-      if (guideShown.current || wasVeiled.current) return
-      guideShown.current = true
-      setGuide(true)
-    }, 2600)
-    return () => clearTimeout(timer)
-  }, [eventIndex])
   /** 敌方详情：他是谁、守备多厚 —— 从敌方面板右侧的「?」打开 */
   const [dossier, setDossier] = useState(false)
   const [echoes, setEchoes] = useState<Beat[]>([])
@@ -200,7 +192,19 @@ export function GameScreen({
   const seq = useRef(0)
 
   /* ── 教学：三步 ── */
-  const [tip, setTip] = useState(tutorial ? 0 : -1)
+  /** 等牌桌露脸、阵前令也收起了才起步 —— 规矩还没读完就催人上手，这三句都白说 */
+  const [tip, setTip] = useState(-1)
+  const tipArmed = useRef(false)
+  useEffect(() => {
+    if (!tutorial || !revealed || guide || tipArmed.current) return
+    /* 幕没散过就不算开演 —— 剧情正演着，气泡不该先浮上来 */
+    if (!wasVeiled.current) return
+    /* 第一则的令还在路上（那一千六百毫秒），先等它 —— 别让气泡抢在规矩前头，
+       否则它刚冒出来就被说明盖住，玩家两样都没读成 */
+    if (eventIndex === 0 && !guideShown.current) return
+    tipArmed.current = true
+    setTip(0)
+  }, [tutorial, revealed, guide, eventIndex])
   useEffect(() => {
     if (tip === 1 && duel.played.length > 0) setTip(2)
   }, [duel.played.length, tip])
@@ -1615,7 +1619,11 @@ const TUTORIAL_STEPS = [
 function TutorialTip({ step, onNext }: { step: number; onNext: () => void }) {
   const s = TUTORIAL_STEPS[step] ?? TUTORIAL_STEPS[0]
   return (
-    <div className="pointer-events-none fixed top-[42%] right-3 z-50 w-[min(92vw,320px)] px-1 sm:right-6">
+    <div
+      role="note"
+      aria-label="教学"
+      className="pointer-events-none fixed top-[42%] right-3 z-50 w-[min(92vw,320px)] px-1 sm:right-6"
+    >
       <div className="animate-rise pointer-events-auto rounded-[3px] border border-gold/45 bg-ink/96 px-4 py-3 shadow-[0_26px_64px_-26px_oklch(0_0_0/1)] backdrop-blur-md">
         <div className="flex items-baseline gap-2">
           <span className="flex size-5 shrink-0 items-center justify-center rounded-[1px] bg-gold/90 font-display text-[11px] leading-none text-ink">

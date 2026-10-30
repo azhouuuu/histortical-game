@@ -110,7 +110,9 @@ export function GameApp() {
   const [introFor, setIntroFor] = useState<number | null>(null)
   /** 对白收束之后、「请做出决策」那一层黑幕 */
   const [veil, setVeil] = useState(false)
-  /** 黑幕开始散的时候才让牌桌露出来 —— 硬切会让敌方画像与手牌一齐涌上来，像卡了一下 */
+  /** 黑幕开始散的时候才让牌桌露出来 —— 硬切会让敌方画像与手牌一齐涌上来，像卡了一下。
+      初值为真：进一则时牌局与开场过场同时挂载，牌桌垫在过场底下透出来是有意的，
+      真值/假值只由「请做出决策」那一幕来调。 */
   const [boardReady, setBoardReady] = useState(true)
   /** 一则收录之后、下一则开演之前的接缝 */
   const [bridge, setBridge] = useState<{
