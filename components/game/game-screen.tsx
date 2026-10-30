@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronRight, Heart, Shield, Sparkles, Zap } from 'lucide-react'
 import { GameHud } from './game-hud'
 import { InkFace } from './ink-face'
@@ -465,7 +466,7 @@ export function GameScreen({
                     coach={tip === 0}
                   />
 
-                  <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex min-w-0 flex-1 flex-col" data-tour="hand">
                     <div className="mb-1 flex items-center gap-2">
                       {showHints ? (
                         <p className="flex min-w-0 items-center gap-1.5 text-[10px] tracking-[0.14em] text-gold/55">
@@ -478,6 +479,7 @@ export function GameScreen({
                       <button
                         type="button"
                         aria-label="结束回合"
+                        data-tour="end-turn"
                         onClick={finishTurn}
                         disabled={duel.phase !== 'play'}
                         className={cn(
@@ -524,7 +526,8 @@ export function GameScreen({
         </main>
       </div>
 
-      {phase === 'play' && tip >= 0 && (
+      {/* 阵前令开着时先把气泡摘下 —— 它现在是挂到 body 上的，层级比弹窗高 */}
+      {phase === 'play' && tip >= 0 && !guide && (
         <TutorialTip step={tip} onNext={() => setTip(tip === 0 ? 1 : -1)} />
       )}
 
@@ -800,6 +803,7 @@ function PlayerCard({
             'flex items-center gap-1 rounded-[2px] transition-shadow',
             coach && 'ring-2 ring-gold/60 ring-offset-4 ring-offset-ink',
           )}
+          data-tour="vigor"
           aria-label={`心力 ${duel.energy} / ${duel.maxEnergy}`}
           title="心力：出牌与闪避共用。只在下一回合恢复"
         >
@@ -1597,6 +1601,7 @@ function Scene({ event, resolved }: { event: GameEvent; resolved: boolean }) {
 const TUTORIAL_STEPS = [
   {
     no: '一',
+    tour: 'vigor',
     title: '先看这一条蓝',
     body: '左下那条蓝是心力，每回合四点。出牌花它，挡他的牌也花它 —— 花光了，手里攥着避牌也挡不住。',
     hint: '看那条蓝',
@@ -1604,27 +1609,146 @@ const TUTORIAL_STEPS = [
   },
   {
     no: '二',
+    tour: 'hand',
     title: '打他一张牌',
     body: '点一张攻击牌，它会飞到画面正中。他若还有闪避，这一手就白打；闪避用尽，才是实打实的伤。他气力到溃败线，就退了。',
     hint: '打出一张攻击牌',
   },
   {
     no: '三',
+    tour: 'end-turn',
     title: '留一点心力，再结束回合',
     body: '你按「结束回合」，他才出牌 —— 出什么，事先看不到。那时手里那张避牌，就是你的第二条命。',
     hint: '点高亮的那枚按钮',
   },
 ] as const
 
+/** 气账：气泡挂在 `[data-tour]` 标的那件东西旁边，不飘在画面空处。
+    目标在画面下半就抬到它上方，在上半就落到它下方；上下都塞不下再退到左右。
+    量不出来（元素还没挂上）时退回右下角，不硬摆。 */
 function TutorialTip({ step, onNext }: { step: number; onNext: () => void }) {
   const s = TUTORIAL_STEPS[step] ?? TUTORIAL_STEPS[0]
-  return (
+  const boxRef = useRef<HTMLDivElement>(null)
+  /** 这一步已经替玩家滚过一次没有 —— 滚动会再触发 place，不记一笔会来回晃 */
+  const scrolledFor = useRef<string | null>(null)
+  const [mounted, setMounted] = useState(false)
+  const [pos, setPos] = useState<{
+    left: number
+    top: number
+    /** 箭头中心的横坐标（相对气泡左沿）；-1 表示不画箭头 */
+    arrowX: number
+    /** 箭头挂在气泡哪条边上：气泡在目标上方 → 箭头朝下的底边 */
+    arrow: 'top' | 'bottom'
+  } | null>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  useEffect(() => {
+    if (!mounted) return
+    const place = () => {
+      const box = boxRef.current
+      if (!box) return
+      const W = box.offsetWidth
+      const H = box.offsetHeight
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const pad = 12
+      const gap = 14
+      const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
+      const el = document.querySelector(`[data-tour="${s.tour}"]`)
+
+      if (!el) {
+        setPos({
+          left: clamp(vw - W - pad, pad, Math.max(pad, vw - W - pad)),
+          top: clamp(vh * 0.42, pad, Math.max(pad, vh - H - pad)),
+          arrowX: -1,
+          arrow: 'top',
+        })
+        return
+      }
+
+      const r0 = el.getBoundingClientRect()
+      /* 矮窗口里牌桌比屏高，被指的那件东西可能滚在下边 —— 先把它带进视野，
+         否则气泡只能飘在屏里最靠边的位置，指了个寂寞。同一步只滚一次。 */
+      if ((r0.top < pad || r0.bottom > vh - pad) && scrolledFor.current !== s.tour) {
+        scrolledFor.current = s.tour
+        el.scrollIntoView({ block: 'nearest' })
+      }
+      const r = el.getBoundingClientRect()
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      const below = cy <= vh / 2 /* 目标在上半 → 气泡落它下方 */
+
+      let top = below ? r.bottom + gap : r.top - gap - H
+      let arrow: 'top' | 'bottom' = below ? 'top' : 'bottom'
+
+      if (top < pad || top + H > vh - pad) {
+        /* 上下都塞不下：改挂到左右 */
+        if (r.right + gap + W <= vw - pad) {
+          setPos({
+            left: r.right + gap,
+            top: clamp(cy - H / 2, pad, Math.max(pad, vh - H - pad)),
+            arrowX: -1,
+            arrow: 'top',
+          })
+          return
+        }
+        if (r.left - gap - W >= pad) {
+          setPos({
+            left: r.left - gap - W,
+            top: clamp(cy - H / 2, pad, Math.max(pad, vh - H - pad)),
+            arrowX: -1,
+            arrow: 'top',
+          })
+          return
+        }
+        top = clamp(top, pad, Math.max(pad, vh - H - pad))
+        arrow = below ? 'top' : 'bottom'
+      }
+
+      const left = clamp(cx - W / 2, pad, Math.max(pad, vw - W - pad))
+      setPos({ left, top, arrowX: clamp(cx - left, 20, W - 20), arrow })
+    }
+
+    place()
+    /* 头一帧字体/换行还没落定，下一帧再量一次 */
+    const raf = requestAnimationFrame(place)
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [mounted, s.tour, step])
+
+  if (!mounted) return null
+
+  return createPortal(
     <div
       role="note"
       aria-label="教学"
-      className="pointer-events-none fixed top-[42%] right-3 z-50 w-[min(92vw,320px)] px-1 sm:right-6"
+      className="pointer-events-none fixed z-[60] w-[min(92vw,320px)] px-1"
+      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: -9999 }}
     >
-      <div className="animate-rise pointer-events-auto rounded-[3px] border border-gold/45 bg-ink/96 px-4 py-3 shadow-[0_26px_64px_-26px_oklch(0_0_0/1)] backdrop-blur-md">
+      <div
+        ref={boxRef}
+        className="animate-rise pointer-events-auto relative rounded-[3px] border border-gold/45 bg-ink/96 px-4 py-3 shadow-[0_26px_64px_-26px_oklch(0_0_0/1)] backdrop-blur-md"
+      >
+        {pos && pos.arrowX >= 0 && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute size-2.5 rotate-45 border-gold/45 bg-ink',
+              pos.arrow === 'bottom'
+                ? '-bottom-[5px] border-r border-b'
+                : '-top-[5px] border-l border-t',
+            )}
+            style={{ left: pos.arrowX - 5 }}
+          />
+        )}
         <div className="flex items-baseline gap-2">
           <span className="flex size-5 shrink-0 items-center justify-center rounded-[1px] bg-gold/90 font-display text-[11px] leading-none text-ink">
             {s.no}
@@ -1651,6 +1775,7 @@ function TutorialTip({ step, onNext }: { step: number; onNext: () => void }) {
           ) : null}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
