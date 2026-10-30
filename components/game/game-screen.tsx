@@ -338,7 +338,10 @@ export function GameScreen({
   return (
     <div
       className="relative flex min-h-dvh flex-col overflow-hidden bg-ink text-paper"
-      style={{ filter: `brightness(${brightness / 100})` }}
+      /* 亮度为 100 时不能设 filter —— 哪怕写 brightness(1) 也会创建包含块，
+         让所有 position:fixed 的后代（阵前令、决策幕、过场）改以这个容器为基准定位。
+         容器被内容撑到 600 多像素高，弹窗就会整体下移、下半截挤出视口。 */
+      style={brightness === 100 ? undefined : { filter: `brightness(${brightness / 100})` }}
     >
       {/* 牌桌整体跟着黑幕一起淡入 —— 不让它硬切出来 */}
       <div
@@ -1148,19 +1151,15 @@ function FoeTurnStage({
 const RULES: { title: string; body: string }[] = [
   {
     title: '心力',
-    body: '每回合四点，出牌与闪避共用一条。用完就出不了牌，只能结束回合；下回合开头才回满 —— 留着它，就是留着一条命。',
+    body: '每回合 4 点，出牌与闪避共用；用完只能结束回合，下回合才回满。',
   },
   {
-    title: '打他',
-    body: '攻击牌飞到画面正中：他还有闪避就闪开，这一手白打；闪避用尽就实打实掉气力。他六路守备不一样，打他最薄的那一路最疼。',
-  },
-  {
-    title: '他出牌',
-    body: '你按「结束回合」，他才从自己的招里抽一手打过来 —— 抽到什么，事先看不出来。牌飞过来时，你手里有心力、有避牌，就能拿一张挡下；挡不住，就实打实掉气力。',
+    title: '交手',
+    body: '他还能闪就白打一张，闪完才真掉气力；他出手时用心力挡下。',
   },
   {
     title: '胜负',
-    body: '他的气力压到溃败线，他就退了；你的气力归零，这一则就失手了。回合用尽还没分出高下，算未竟。',
+    body: '压到溃败线他就退，你归零则失手；回合用尽算未竟。',
   },
 ]
 
@@ -1186,9 +1185,9 @@ function DuelGuide({
       role="dialog"
       aria-modal="true"
       aria-label="这一局的规矩"
-      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-ink/85 px-4 backdrop-blur-sm duration-200"
+      className="animate-in fade-in fixed inset-x-0 top-0 z-50 flex h-[100dvh] items-center justify-center bg-ink/85 px-4 backdrop-blur-sm duration-200"
     >
-      <div className="paper-texture animate-in fade-in zoom-in-95 relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-[2px] border-2 border-gold/60 text-ink shadow-[0_30px_80px_-20px_oklch(0_0_0/0.9)] duration-300">
+      <div className="paper-texture animate-in fade-in zoom-in-95 relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[2px] border-2 border-gold/60 text-ink shadow-[0_30px_80px_-20px_oklch(0_0_0/0.9)] duration-300">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute -right-4 -top-10 font-display text-[170px] leading-none text-ink/[0.05] select-none"
@@ -1197,55 +1196,45 @@ function DuelGuide({
         </span>
         <span aria-hidden="true" className="pointer-events-none absolute inset-[5px] rounded-[1px] border border-ink/12" />
 
-        <div className="relative px-5 pt-5 pb-4 sm:px-8 sm:pt-7 sm:pb-6">
+        <div className="relative px-6 pt-5 pb-4 sm:px-9 sm:pt-6 sm:pb-5">
           <div className="flex items-center gap-2">
             <span className="inline-block h-3 w-1 bg-rust" aria-hidden="true" />
-            <p className="text-[10px] tracking-[0.4em] text-rust/80">阵 前 令</p>
+            <p className="text-[11px] tracking-[0.4em] text-rust/80">阵 前 令</p>
             <span className="h-px flex-1 bg-ink/15" />
-            <span className="font-display text-[10px] tracking-[0.2em] text-ink/40">{turns} 回合</span>
+            <span className="font-display text-[11px] tracking-[0.2em] text-ink/40">{turns} 回合</span>
           </div>
 
-          <h2 className="mt-2.5 font-display text-[27px] leading-tight tracking-[0.02em] text-ink sm:text-[31px]">
+          <h2 className="mt-3 font-display text-[26px] leading-[1.15] tracking-[0.02em] text-ink sm:text-[31px]">
             与 {opponent.name} 对阵
           </h2>
-          <p className="mt-1 text-[12px] tracking-[0.06em] text-ink/55">
+          <p className="mt-1 text-[12.5px] tracking-[0.06em] text-ink/55">
             {opponent.title} · 破其气力至 {opponent.breakAt} 点，他就退了
           </p>
 
-          <ol className="mt-4 grid gap-2.5">
-            {RULES.map((rule, index) => (
-              <li key={rule.title} className="flex gap-2.5">
-                <span className="mt-px grid size-[22px] shrink-0 place-items-center rounded-[1px] bg-primary font-display text-[11px] leading-none text-primary-foreground shadow-[0_1px_2px_oklch(0.3_0.1_30/0.4)]">
-                  {index + 1}
-                </span>
-                <p className="text-[12.5px] leading-[1.7] text-ink/75">
-                  <span className="mr-1.5 font-display text-[13.5px] tracking-[0.14em] text-ink">
-                    {rule.title}
-                  </span>
-                  {rule.body}
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {RULES.map((rule) => (
+              <li key={rule.title} className="rounded-[1px] border border-ink/10 bg-ink/[0.035] px-3.5 py-2.5">
+                <p className="flex items-center gap-2 font-display text-[14px] tracking-[0.14em] text-ink">
+                  <span aria-hidden="true" className="inline-block size-1.5 shrink-0 rounded-full bg-rust/75" />
+                  {rule.title}
                 </p>
+                <p className="mt-1.5 text-[13px] leading-[1.7] text-ink/80">{rule.body}</p>
               </li>
             ))}
-          </ol>
-
-          <p className="mt-3.5 flex items-start gap-1.5 border-t border-ink/12 pt-3 text-[12px] leading-relaxed text-ink/60">
-            <Shield className="mt-0.5 size-3.5 shrink-0 text-rust/70" aria-hidden="true" />
-            <span>
-              此人的弱点在
-              <span className="mx-1 font-display text-[14px] text-rust">{RESOURCE_LABEL[opponent.weak]}</span>
-              —— 这一路他守得最薄，打这里不减伤。点对手名字旁的「?」，能看他六路守备各有多厚。
-            </span>
-          </p>
-
-          <p className="mt-2 text-[11px] leading-relaxed text-ink/45">
-            牌面只有三样：名字、图、这一手值多少。悬停或长按一张牌，可翻面看它的释文与史识；全部牌在牌库。
-          </p>
+            <li className="rounded-[1px] border border-rust/25 bg-rust/[0.05] px-3.5 py-2.5">
+              <p className="flex items-center gap-2 font-display text-[14px] tracking-[0.14em] text-rust">
+                <Shield className="size-3.5 shrink-0" aria-hidden="true" />
+                弱点 · {RESOURCE_LABEL[opponent.weak]}
+              </p>
+              <p className="mt-1.5 text-[13px] leading-[1.7] text-ink/80">这一路他守得最薄，打这里不减伤。</p>
+            </li>
+          </ul>
 
           <div className="mt-4 flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="group flex h-11 flex-1 items-center justify-center gap-2 rounded-sm bg-primary text-[13px] tracking-[0.26em] text-primary-foreground shadow-[0_6px_16px_-6px_oklch(0.5_0.15_30/0.9)] transition-all hover:brightness-110"
+              className="group flex h-11 flex-1 items-center justify-center gap-2 rounded-sm bg-primary text-[14px] tracking-[0.26em] text-primary-foreground shadow-[0_6px_16px_-6px_oklch(0.5_0.15_30/0.9)] transition-all hover:brightness-110"
             >
               入 局
               <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -1253,13 +1242,13 @@ function DuelGuide({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-11 items-center rounded-sm border border-ink/25 px-4 text-[11.5px] tracking-[0.16em] text-ink/55 transition-colors hover:border-ink/45 hover:text-ink/80"
+              className="flex h-11 items-center rounded-sm border border-ink/25 px-4 text-[12px] tracking-[0.16em] text-ink/55 transition-colors hover:border-ink/45 hover:text-ink/80"
             >
               知道了
             </button>
           </div>
-          <p className="mt-2 text-center text-[9.5px] tracking-[0.2em] text-ink/30">
-            对局中随时点右上角的 ? 再看一遍
+          <p className="mt-2.5 text-center text-[11.5px] tracking-[0.12em] text-ink/45">
+            局中随时点右上角的 ? 重看此令
           </p>
         </div>
       </div>
