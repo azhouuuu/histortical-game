@@ -146,7 +146,37 @@ export function GameScreen({
   )
   const [phase, setPhase] = useState<'play' | 'result'>('play')
   /** 开战说明：第一则自动弹一次，之后从右上角的问号再打开 */
-  const [guide, setGuide] = useState(eventIndex === 0)
+  const [guide, setGuide] = useState(false)
+  /** 这一局的令已经递过没有 —— 手动开过一次就不再自动弹 */
+  const guideShown = useRef(false)
+  /** 牌桌被黑幕压过没有：挂载时牌桌常是先垫在幕底下的，那时的「可见」不作数 */
+  const wasVeiled = useRef(false)
+  /* 别抢在牌桌露脸之前 —— 幕还没散、牌面还没淡进来就盖上说明，玩家连对手是谁都没看见。
+     所以要等黑幕撤走、牌桌淡入站稳（420ms）之后半拍，再把阵前令递上来。 */
+  useEffect(() => {
+    if (!revealed) {
+      wasVeiled.current = true
+      return
+    }
+    if (eventIndex !== 0 || guideShown.current || !wasVeiled.current) return
+    const timer = setTimeout(() => {
+      /* 这一拍里玩家可能自己点开过问号 —— 那就别再弹第二下 */
+      if (guideShown.current) return
+      guideShown.current = true
+      setGuide(true)
+    }, 1600)
+    return () => clearTimeout(timer)
+  }, [eventIndex, revealed])
+  /* 没有过场的路子（读档直入牌局）：幕不会来，那就按挂载时间递上 */
+  useEffect(() => {
+    if (eventIndex !== 0) return
+    const timer = setTimeout(() => {
+      if (guideShown.current || wasVeiled.current) return
+      guideShown.current = true
+      setGuide(true)
+    }, 2600)
+    return () => clearTimeout(timer)
+  }, [eventIndex])
   /** 敌方详情：他是谁、守备多厚 —— 从敌方面板右侧的「?」打开 */
   const [dossier, setDossier] = useState(false)
   const [echoes, setEchoes] = useState<Beat[]>([])
@@ -378,7 +408,10 @@ export function GameScreen({
           onSave={onSave}
           onSettings={onSettings}
           onCodex={onCodex}
-          onHelp={() => setGuide(true)}
+          onHelp={() => {
+            guideShown.current = true
+            setGuide(true)
+          }}
           onSheet={onSheet}
         />
 
