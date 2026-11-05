@@ -339,8 +339,8 @@ export function startDuel(
     maxEnergy: ENERGY_PER_TURN,
     stats: baseFaculties,
     guard: guardOf(opponent),
-    /* 开局不亮他这一回合要干什么 —— 他出什么，只有他出手的那一刻才知道 */
-    pending: [],
+    /* 开局就把他这一回合的动向亮出来 —— 牌桌上的决策从第一眼就开始 */
+    pending: rollIntents(tutorial ? { ...opponent, perTurn: 1 } : opponent, [], 1),
     answered: [],
     foeDodge: FOE_DODGE,
     foeIndex: 0,
@@ -496,17 +496,20 @@ export type FoeEvent =
 /**
  * 结束你的回合，轮到他。
  *
- * 他这一手是**此刻才从自己的招里抽出来的**，不是早就摆在台面上的预告。
- * 抽到什么，只有牌飞过来的那一瞬才知道 —— 所以你留的那点心力，
- * 是留给「万一」，不是留给「已知」。
+ * 他这一回合要打哪几路，**开局就摆在案上了** —— 牌桌上那排「动向」就是。
+ * 这里不再临场抽：抽签发生在上一回合结束、该亮的时候，抽完就亮。
+ * 于是「读他」不是读心，是算账：他打两下，你只有四点心力，
+ * 闪两下就没力气还手，硬吃一下才打得出去 —— 这一局玩的是这个取舍。
  */
 export function beginFoeTurn(state: DuelState, opponent: Opponent): DuelState {
   if (state.phase !== 'play') return state
-  const pending = rollIntents(
-    state.tutorial ? { ...opponent, perTurn: 1 } : opponent,
-    state.pending,
-    state.turn,
-  )
+  const pending = state.pending.length
+    ? state.pending
+    : rollIntents(
+        state.tutorial ? { ...opponent, perTurn: 1 } : opponent,
+        [],
+        state.turn,
+      )
   return { ...state, phase: 'foe', foeIndex: 0, pending, answered: [] }
 }
 

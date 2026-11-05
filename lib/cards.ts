@@ -46,6 +46,11 @@ export type PlayCard = {
   characterId?: string
   /** 初始就在牌组里 */
   starter?: boolean
+  /** 基础牌：不靠解锁，永远在牌组里 —— 牌桌上那五张 */
+  basic?: boolean
+  /** 副本指向的原牌 id。牌组里同一张基础牌会带两份，副本 id 各不同，
+      牌面图与图鉴仍按原牌走 */
+  baseId?: string
 }
 
 /** 特殊牌的五条改写 */
@@ -342,6 +347,11 @@ const commonCards: PlayCard[] = [
 ]
 
 /* ── 基础牌 · 力大砖飞的那几张 ── */
+/* ── 基础牌 ──
+   这副牌只有五张，每一张只有一个职责，数值写死、不再随稀有度浮动：
+     小攻 1 费 7 / 大攻 2 费 14 / 闪 1 费 / 守中带养 2 费闪回 6 / 回气 1 费 5。
+   开局牌组就是这五张各两份 —— 十张，每回合摸五张，两回合走一圈。
+   牌池小，玩家才记得住每张牌值多少；其余的牌靠打出来再解锁。 */
 const basicCards: PlayCard[] = [
   {
     id: 'qiangong',
@@ -350,10 +360,24 @@ const basicCards: PlayCard[] = [
     domain: '武力',
     rarity: 'common',
     cost: 2,
-    damage: 17,
+    damage: 14,
     lore: '「强攻」是兵法里最贵的一手：伤敌最重，代价是自己的阵形。',
     era: '通代',
     starter: true,
+    basic: true,
+  },
+  {
+    id: 'kuaiji',
+    name: '快击',
+    kind: 'attack',
+    domain: '武力',
+    rarity: 'common',
+    cost: 1,
+    damage: 7,
+    lore: '「兵贵神速」。轻骑出击，不求一战而定，只求先在你身上开一道口子。',
+    era: '通代',
+    starter: true,
+    basic: true,
   },
   {
     id: 'jushou',
@@ -365,6 +389,7 @@ const basicCards: PlayCard[] = [
     lore: '守不是不动，是把力气留给该用的地方。',
     era: '通代',
     starter: true,
+    basic: true,
   },
   {
     id: 'huliang',
@@ -372,10 +397,12 @@ const basicCards: PlayCard[] = [
     kind: 'dodge',
     domain: '统率',
     rarity: 'common',
-    cost: 1,
-    lore: '「兵马未动，粮草先行」。断粮是古代战争里最省力的一手，护粮也就成了最要紧的一手。',
+    cost: 2,
+    heal: 6,
+    lore: '「兵马未动，粮草先行」。断粮是古代战争里最省力的一手，护粮也就成了最要紧的一手 —— 守得住，还养得回。',
     era: '通代',
     starter: true,
+    basic: true,
   },
   {
     id: 'fumin',
@@ -388,6 +415,7 @@ const basicCards: PlayCard[] = [
     lore: '《孟子》「民为贵」，历代治乱都把「安民」放在兵事之前 —— 人心一散，胜仗也守不住。',
     era: '通代',
     starter: true,
+    basic: true,
   },
 ]
 
@@ -946,33 +974,35 @@ export const playCards: PlayCard[] = [
 
 export const cardById = (id: string) => playCards.find((c) => c.id === id)
 
-/** 通用牌 + 每个人物的标志牌，构成初始牌组 */
-export const starterCardIds = Array.from(
-  new Set([
-    ...playCards.filter((c) => c.starter).map((c) => c.id),
-    'tiance',
-    'fanjian',
-    'qixi',
-    'tuien',
-    'cheqi',
-    'bingbi',
-    'gongzhi',
-    'fengya',
-    'lianhe',
-  ]),
-)
+/** 五张基础牌 —— 牌组的骨架，不参与解锁 */
+export const BASIC_CARD_IDS = ['qiangong', 'kuaiji', 'jushou', 'huliang', 'fumin'] as const
+
+/** 初始牌组：五张基础牌各两份。十张，每回合摸五张，两回合走一圈。 */
+export const basicDeck = (): PlayCard[] =>
+  BASIC_CARD_IDS.flatMap((id) => {
+    const card = cardById(id)
+    if (!card) return []
+    return [0, 1].map((copy) => ({ ...card, id: `${id}~${copy}`, baseId: id }))
+  })
+
+/** 走剧情就能拿到的老一套 —— 现在只留基础牌，其余一律要解锁 */
+export const starterCardIds = [...BASIC_CARD_IDS]
 
 export const cardsOfCharacter = (characterId: string) =>
   playCards.filter((c) => !c.characterId || c.characterId === characterId)
 
-/** 该人物牌组：本朝通用牌 + 已收录的专属牌 */
+/** 牌组 = 基础牌两份 + 已解锁的牌。解锁的牌最多带八张，牌堆不至于被稀释。
+ *  专属牌只归本人物；通用牌按朝代放行。 */
 export function deckFor(characterId: string, collection: string[], dynastyId = 'han') {
   const owned = new Set(collection)
-  return playCards.filter((c) => {
-    if (c.characterId) return c.characterId === characterId && owned.has(c.id)
+  const extra = playCards.filter((c) => {
+    if (c.basic) return false
+    if (!owned.has(c.id)) return false
+    if (c.characterId) return c.characterId === characterId
     const limit = c.dynasty ?? 'all'
     return limit === 'all' || limit === dynastyId
   })
+  return [...basicDeck(), ...extra.slice(0, 8)]
 }
 
 export function shuffle<T>(list: T[]): T[] {

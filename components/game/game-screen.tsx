@@ -30,6 +30,7 @@ import {
   currentFoeStep,
   damageOf,
   emptyTally,
+  intentHit,
   isSpent,
   playCard as commitCard,
   resolveFoeStep,
@@ -190,6 +191,12 @@ export function GameScreen({
   const [hurt, setHurt] = useState(0)
   /** 心力回满的那一下：让蓝条走一道亮 */
   const [refill, setRefill] = useState(0)
+  /** 一回合落幕，一道朱线横过去 —— 四回合的短局，节奏得让人听见 */
+  const [turnCut, setTurnCut] = useState(0)
+  useEffect(() => {
+    if (duel.turn <= 1) return
+    setTurnCut((n) => n + 1)
+  }, [duel.turn])
   const seq = useRef(0)
 
   /* ── 教学：三步 ── */
@@ -251,10 +258,9 @@ export function GameScreen({
     else if (outcome.damage > 0) {
       setHurt((n) => n + 1)
       playSound(card.rarity === 'epic' ? 'gain' : 'tap', sound)
-      if (outcome.damage >= 12) {
-        setFlash((n) => n + 1)
-        setShake((n) => n + 1)
-      }
+      /* 手上这一记得让屏幕知道：八点以上抖一下，十四点以上闪一道白 */
+      if (outcome.damage >= 8) setShake((n) => n + 1)
+      if (outcome.damage >= 14) setFlash((n) => n + 1)
     } else if (outcome.healed > 0) playSound('confirm', sound)
     else playSound('tap', sound)
   }
@@ -532,6 +538,7 @@ export function GameScreen({
       )}
 
       {/* 正中那一撞 */}
+      {turnCut > 0 && <TurnCurtain key={`turn-${turnCut}`} turn={duel.turn} turns={turns} />}
       {clash && <ClashStage clash={clash} duel={duel} />}
       {foe && (
         <FoeTurnStage
@@ -605,7 +612,7 @@ function OpponentStage({
             fill
             priority
             sizes="(max-width: 640px) 40vw, 240px"
-            className="object-cover object-top"
+            className="animate-opp-breathe object-cover object-top"
             style={{
               maskImage: 'linear-gradient(to right, transparent 0%, #000 26%)',
               WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 26%)',
@@ -649,6 +656,54 @@ function OpponentStage({
             ?
           </button>
         </div>
+
+        {/* 他这一回合的动向 —— 开局就摆出来。你只有四点心力，
+            闪得掉两下就还不了手，想还手就得硬吃一下：这一局赌的是这个 */}
+        {duel.pending.length > 0 && (
+          <div
+            className="mt-2 flex flex-wrap items-center gap-1.5"
+            aria-label={`他这回合的动向：${duel.pending
+              .map((it) => `${it.kind}${it.heal ? `回顾${it.heal}` : intentHit(it, opponent.weak).final}`)
+              .join('、')}`}
+          >
+            <span className="text-[9px] tracking-[0.3em] text-rust/55">动 向</span>
+            {duel.pending.map((intent, i) => {
+              const { final, weak } = intentHit(intent, opponent.weak)
+              const done = duel.answered.includes(i) || (duel.phase === 'foe' && i < duel.foeIndex)
+              const now = duel.phase === 'foe' && i === duel.foeIndex
+              return (
+                <span
+                  key={`${intent.kind}-${i}`}
+                  style={{ animationDelay: `${i * 120}ms` }}
+                  className={cn(
+                    'animate-rise flex items-baseline gap-1 rounded-[1px] border px-1.5 py-[3px] font-display text-[12px] leading-none tracking-[0.08em] transition-all duration-300',
+                    done
+                      ? 'border-paper/12 bg-transparent text-paper/25 line-through'
+                      : now
+                        ? 'border-rust/80 bg-rust/20 text-paper shadow-[0_0_14px_-2px_oklch(0.6_0.15_32/0.8)]'
+                        : 'border-rust/45 bg-rust/10 text-paper/85',
+                  )}
+                >
+                  {intent.kind}
+                  <b
+                    className={cn(
+                      'font-display text-[13px] tabular-nums',
+                      done ? 'text-paper/25' : intent.heal ? 'text-spirit' : 'text-rust',
+                    )}
+                  >
+                    {intent.heal ? `+${intent.heal}` : `−${final}`}
+                  </b>
+                  {weak && !done && (
+                    <i className="not-italic text-[9px] tracking-[0.1em] text-gold/80">弱</i>
+                  )}
+                </span>
+              )
+            })}
+            <span className="ml-auto hidden text-[9.5px] tracking-[0.1em] text-paper/30 sm:inline">
+              闪一下 1 心力
+            </span>
+          </div>
+        )}
 
         {/* 气力条 + 这一回合还剩几次闪避 */}
         <div className="mt-auto pt-2.5">
@@ -998,6 +1053,34 @@ function Hand({
           )
         })}
       </ul>
+    </div>
+  )
+}
+
+/* ───────────── 回合交替 ───────────── */
+
+const TURN_ORDINAL = ['一', '二', '三', '四', '五', '六', '七', '八']
+
+function TurnCurtain({ turn, turns }: { turn: number; turns: number }) {
+  const [gone, setGone] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setGone(true), 1100)
+    return () => clearTimeout(id)
+  }, [])
+  if (gone) return null
+  return (
+    <div
+      aria-hidden="true"
+      className="animate-turn-cut pointer-events-none fixed inset-x-0 top-0 z-[45] flex h-[100dvh] flex-col items-center justify-center px-6"
+    >
+      <span className="animate-turn-line h-px w-full max-w-2xl origin-center bg-[linear-gradient(to_right,transparent,oklch(0.72_0.13_40/0.85),transparent)]" />
+      <div className="my-3 flex items-baseline gap-3">
+        <span className="font-display text-[clamp(26px,5vw,40px)] leading-none tracking-[0.18em] text-gold [text-shadow:0_2px_20px_oklch(0.1_0_0/0.9)]">
+          第 {TURN_ORDINAL[turn - 1] ?? turn} 回合
+        </span>
+        <span className="text-[11px] tracking-[0.3em] text-paper/40">共 {turns} 回合</span>
+      </div>
+      <span className="animate-turn-line h-px w-full max-w-2xl origin-center bg-[linear-gradient(to_right,transparent,oklch(0.72_0.13_40/0.85),transparent)]" />
     </div>
   )
 }

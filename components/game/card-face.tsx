@@ -189,7 +189,12 @@ export function CardFace({
       className="relative block w-full shrink-0 overflow-hidden border-t border-[oklch(0.42_0.04_58/0.2)]"
     >
       <span className="block aspect-[186/100] w-full" style={{ filter: 'saturate(1.35) contrast(1.16) brightness(0.88)' }}>
-        <CardArt domain={card.domain ?? '统率'} seed={card.id} rarity={card.rarity} simple={grid} />
+        <CardArt
+          domain={card.domain ?? '统率'}
+          seed={card.baseId ?? card.id}
+          rarity={card.rarity}
+          simple={grid}
+        />
       </span>
       <span className="pointer-events-none absolute inset-0 bg-[oklch(0.88_0.05_74/0.12)] mix-blend-multiply" />
       <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,oklch(0.78_0.06_70/0.22),transparent_50%)]" />

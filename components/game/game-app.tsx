@@ -13,6 +13,7 @@ import { GameScreen, type EventResult } from './game-screen'
 import { DefeatScreen } from './defeat-screen'
 import { EndingScreen } from './ending-screen'
 import { CardCodex } from './card-codex'
+import { VerseDialog } from './verse-dialog'
 import { CharacterSheet } from './character-sheet'
 import { SettingsDialog } from './settings-dialog'
 import { SaveDialog } from './save-dialog'
@@ -48,11 +49,12 @@ import {
 } from '@/lib/game-data'
 import { playSound } from '@/lib/audio'
 import {
-  cardsOfCharacter,
+  cardById,
   deckFor,
-  starterCardIds,
+  playCards,
   type MemoryCard,
 } from '@/lib/cards'
+import { earnedCards, unlockHint, type UnlockState } from '@/lib/unlock'
 import { addEventToRun, emptyRun, judgeEnding, type RunStats } from '@/lib/endings'
 import { fallbackOpponent, opponentOf } from '@/lib/opponents'
 import { goalOf } from '@/lib/gate'
@@ -81,6 +83,8 @@ const COLLECTION_KEY = 'lishi-rensheng:cards'
 const MEMORY_KEY = 'lishi-rensheng:memories'
 /** 第一局教学只做一次 —— 做完就不再打扰 */
 const TUTORIAL_KEY = 'lishi-rensheng:tutorial'
+/** 背下来的诗 —— 李白那几张牌的钥匙 */
+const VERSE_KEY = 'lishi-rensheng:verses'
 
 function formatDate(offsetDays = 0) {
   const d = new Date()
@@ -138,9 +142,14 @@ export function GameApp() {
   const [picks, setPicks] = useState<Record<string, boolean[]>>({})
   const [settings, setSettings] = useState<GameSettings>(defaultSettings)
   const [saves, setSaves] = useState<SaveSlot[]>(initialSaves)
-  const [collection, setCollection] = useState<string[]>(starterCardIds)
+  /* 开局一手空牌 —— 五张基础牌不靠收录，其余要靠打出来 */
+  const [collection, setCollection] = useState<string[]>([])
+  /** 已背下的诗：对应李白那几张牌 */
+  const [verses, setVerses] = useState<string[]>([])
   const [memories, setMemories] = useState<MemoryCard[]>([])
   const [codexOpen, setCodexOpen] = useState(false)
+  /** 正在背的那首 —— 对应一张李白的牌 */
+  const [verseFor, setVerseFor] = useState<string | null>(null)
   /** 人物志：六维与身外之物从牌桌上撤下来，收到这里 */
   const [sheetOpen, setSheetOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -167,7 +176,9 @@ export function GameApp() {
       const rawSettings = localStorage.getItem(SETTINGS_KEY)
       if (rawSettings) setSettings({ ...defaultSettings, ...(JSON.parse(rawSettings) as GameSettings) })
       const rawCards = localStorage.getItem(COLLECTION_KEY)
-      if (rawCards) setCollection(Array.from(new Set([...starterCardIds, ...(JSON.parse(rawCards) as string[])])))
+      if (rawCards) setCollection(Array.from(new Set(JSON.parse(rawCards) as string[])))
+      const rawVerses = localStorage.getItem(VERSE_KEY)
+      if (rawVerses) setVerses(Array.from(new Set(JSON.parse(rawVerses) as string[])))
       const rawMemories = localStorage.getItem(MEMORY_KEY)
       if (rawMemories) setMemories(JSON.parse(rawMemories) as MemoryCard[])
     } catch {
@@ -202,6 +213,25 @@ export function GameApp() {
       /* ignore */
     }
   }, [collection, hydrated])
+
+  useEffect(() => {
+    if (!hydrated) return
+    try {
+      localStorage.setItem(VERSE_KEY, JSON.stringify(verses))
+    } catch {
+      /* ignore */
+    }
+  }, [verses, hydrated])
+
+  /* 战绩换牌：史实、战功、背诗三路一起算，到手就并进收录。
+     这里只做合并 —— 解锁规则全在 lib/unlock.ts。 */
+  useEffect(() => {
+    if (!hydrated) return
+    setCollection((prev) => {
+      const merged = earnedCards({ collection: prev, picks, completed, verses })
+      return merged.some((id) => !prev.includes(id)) ? merged : prev
+    })
+  }, [picks, completed, verses, hydrated])
 
   useEffect(() => {
     if (!hydrated) return
@@ -415,13 +445,17 @@ export function GameApp() {
       return
     }
 
-    /* 出牌与评价解锁新的可收录卡牌 */
-    const pool = cardsOfCharacter(character.id).filter(
-      (c) => c.characterId && !starterCardIds.includes(c.id),
-    )
-    const unlocked = new Set(collection)
-    const gained = pool.filter((c) => !unlocked.has(c.id)).slice(0, 1)
-    if (gained.length) setCollection((prev) => [...prev, ...gained.map((c) => c.id)])
+    /* 一局打完，按战绩重算该到手的牌：史实抉择、战功、背诗三路一起算。
+       不在这里一张一张发 —— 规则都在 lib/unlock.ts，改规则不用动流程。 */
+    const nextCompleted = lost
+      ? completed
+      : {
+          ...completed,
+          [character.id]: Array.from(new Set([...(completed[character.id] ?? []), eventIndex])),
+        }
+    const after = earnedCards({ collection, picks, completed: nextCompleted, verses })
+    const gained = after.filter((id) => !collection.includes(id))
+    if (gained.length) setCollection(after)
 
     const next = character.events[eventIndex + 1]
     playSound('page', sound)
@@ -435,7 +469,9 @@ export function GameApp() {
       recorded,
       from: eventIndex,
       previousName: current.name,
-      note: gained.length ? `新卡已录 ·「${gained.map((c) => c.name).join('」「')}」` : undefined,
+      note: gained.length
+        ? `新卡已录 ·「${gained.map((id) => cardById(id)?.name ?? '').join('」「')}」`
+        : undefined,
       next: next ? { index: eventIndex + 1, name: next.name } : null,
     })
   }
@@ -444,6 +480,17 @@ export function GameApp() {
     () => (character ? deckFor(character.id, collection, character.dynastyId) : []),
     [character, collection],
   )
+
+  /* 牌库里每张还没到手的牌，旁边写一句还差什么 */
+  const unlockHints = useMemo(() => {
+    const state: UnlockState = { collection, picks, completed, verses }
+    const map: Record<string, string> = {}
+    for (const c of playCards) {
+      if (c.basic || collection.includes(c.id)) continue
+      map[c.id] = unlockHint(c, state, (id) => findCharacter(id)?.name ?? '')
+    }
+    return map
+  }, [collection, picks, completed, verses])
 
   /* ── 存档 ── */
 
@@ -830,9 +877,30 @@ export function GameApp() {
         open={codexOpen}
         collection={collection}
         memories={memories}
+        hints={unlockHints}
         sound={sound}
         onClose={() => setCodexOpen(false)}
+        onVerse={(id) => {
+          setCodexOpen(false)
+          setVerseFor(id)
+        }}
       />
+
+      {verseFor && (
+        <VerseDialog
+          cardId={verseFor}
+          sound={sound}
+          onPass={() => {
+            setVerses((prev) => (prev.includes(verseFor) ? prev : [...prev, verseFor]))
+            setVerseFor(null)
+            setCodexOpen(true)
+          }}
+          onClose={() => {
+            setVerseFor(null)
+            setCodexOpen(true)
+          }}
+        />
+      )}
 
       <SettingsDialog
         open={settingsOpen}

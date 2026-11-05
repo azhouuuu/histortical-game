@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { BookOpen, Lock, ScrollText, Sparkles, X } from 'lucide-react'
 import { CardFace } from './card-face'
 import {
+  BASIC_CARD_IDS,
   cardInfoText,
   gradeTone,
   kindName,
@@ -30,18 +31,27 @@ export function CardCodex({
   open,
   collection,
   memories,
+  hints,
   sound,
   onClose,
+  onVerse,
 }: {
   open: boolean
   collection: string[]
   memories: MemoryCard[]
+  /** 未收录的牌：还差什么 */
+  hints?: Record<string, string>
   sound: { muted: boolean; volume: number }
   onClose: () => void
+  /** 背诗：点开一张诗牌，接上下一句 */
+  onVerse?: (cardId: string) => void
 }) {
   const [tab, setTab] = useState<Tab>('cards')
   const [active, setActive] = useState<PlayCard | null>(null)
-  const owned = useMemo(() => new Set(collection), [collection])
+  const owned = useMemo(
+    () => new Set([...collection, ...BASIC_CARD_IDS]),
+    [collection],
+  )
   const ownedCount = playCards.filter((c) => owned.has(c.id)).length
 
   if (!open) return null
@@ -138,25 +148,44 @@ export function CardCodex({
                   <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-2.5 lg:grid-cols-6">
                     {group.items.map((card) => {
                       const unlocked = owned.has(card.id)
+                      const hint = hints?.[card.id] ?? ''
+                      /* 诗牌换一条路：不靠打，靠背 */
+                      const singable = !unlocked && !!onVerse && hint.includes('背诗')
                       return (
                         <li key={card.id}>
                           <button
                             type="button"
                             onClick={() => {
-                              playSound(unlocked ? 'tap' : 'loss', sound)
-                              setActive(unlocked ? card : null)
+                              if (unlocked) {
+                                playSound('tap', sound)
+                                setActive(card)
+                                return
+                              }
+                              if (singable) {
+                                playSound('tap', sound)
+                                onVerse?.(card.id)
+                                return
+                              }
+                              playSound('loss', sound)
                             }}
                             className={cn(
                               'group relative block aspect-[3/3.45] w-full overflow-hidden rounded-[3px] text-left transition-transform duration-200',
-                              unlocked ? 'hover:-translate-y-1' : 'cursor-default',
+                              unlocked || singable ? 'hover:-translate-y-1' : 'cursor-default',
                             )}
-                            aria-label={unlocked ? card.name : '未收录'}
+                            aria-label={
+                              unlocked ? card.name : singable ? `${card.name}，背诗解锁` : '未收录'
+                            }
                           >
                             <CardFace card={card} size="grid" dimmed={!unlocked} />
                             {!unlocked && (
-                              <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/70 text-paper/75 backdrop-blur-[2px]">
-                                <Lock className="size-4" aria-hidden="true" />
-                                <span className="text-[9.5px] tracking-widest">未收录</span>
+                              <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/78 px-1 text-center text-paper/75 backdrop-blur-[2px]">
+                                <Lock className="size-4 shrink-0" aria-hidden="true" />
+                                <span className="text-[9px] tracking-[0.16em] text-gold/75">
+                                  {singable ? '背诗解锁' : '未收录'}
+                                </span>
+                                <span className="line-clamp-3 text-[8.5px] leading-[1.4] text-paper/45">
+                                  {hint}
+                                </span>
                               </span>
                             )}
                             {unlocked && (
