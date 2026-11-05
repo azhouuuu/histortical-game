@@ -55,7 +55,7 @@ export function MainMenu({ onStart, onLoad, onCodex, onSettings }: MainMenuProps
       </div>
 
       <footer className="absolute inset-x-0 bottom-4 z-10 text-center text-xs tracking-widest text-ink/60">
-        v0.41.0 · 大唐 · 卡牌对局
+        v0.42.0 · 大唐 · 卡牌对局
       </footer>
     </main>
   )
