@@ -1,11 +1,9 @@
 'use client'
 
 import Image from 'next/image'
-import { ArrowLeft, ArrowRight, Lock } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import {
   charactersOfPeriod,
-  dynasties,
-  laterDynasties,
   primaryDynasty,
   tangPeriodInfo,
   tangPeriods,
@@ -14,13 +12,10 @@ import {
 } from '@/lib/game-data'
 import { cn } from '@/lib/utils'
 
-/* ── 择朝页 ──
-   原先这里并排五个朝代，每个朝代三个人 —— 摊子铺得开，哪一处都浅。
-   现在只做大唐，把「一个朝代」当成四段来读：
+/* ── 择期页 ──
+   只做大唐，把「一个朝代」当成四段来读：
    初唐的刀兵、盛唐的诗酒、中唐的藩镇、晚唐的残照。
-   一条长卷四段取景，同一张画从左往右翻，越往后越暗。
-
-   其他朝代不删，收进卷底的「后续卷」—— 它们还会来，只是不是现在。 */
+   一条长卷四段取景，同一张画从左往右翻，越往后越暗。 */
 
 /** 四期各自的色 —— 越往后越冷、越淡 */
 const periodInk: Record<TangPeriod, { accent: string; bar: string; filter: string; veil: string }> = {
@@ -65,13 +60,11 @@ type DynastySelectProps = {
   progress: (dynastyId: string) => { done: number; total: number }
   completed: Record<string, number[]>
   onSelect: (dynasty: Dynasty, period: TangPeriod) => void
-  onLocked: (dynasty: Dynasty) => void
   onBack: () => void
 }
 
-export function DynastySelect({ progress, completed, onSelect, onLocked, onBack }: DynastySelectProps) {
+export function DynastySelect({ progress, completed, onSelect, onBack }: DynastySelectProps) {
   const main = primaryDynasty()
-  const later = laterDynasties()
   const total = progress(main.id)
 
   return (
@@ -152,26 +145,6 @@ export function DynastySelect({ progress, completed, onSelect, onLocked, onBack 
             )
           })}
         </ol>
-
-        {/* ── 卷底：后续卷 ── */}
-        <div className="mt-3 border-t border-paper/10 pt-2.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span className="text-[10px] tracking-[0.28em] text-paper/30">后 续 卷</span>
-            <span aria-hidden="true" className="h-2.5 w-px bg-paper/15" />
-            {later.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => onLocked(d)}
-                className="group flex items-center gap-1 rounded-[1px] px-1.5 py-0.5 text-[11px] text-paper/28 transition-colors hover:bg-paper/[0.04] hover:text-paper/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
-              >
-                <span className="font-display tracking-[0.1em]">{d.name}</span>
-                <Lock className="size-2.5 opacity-50" aria-hidden="true" />
-              </button>
-            ))}
-            <span className="ml-auto text-[10px] text-paper/22">先做完大唐，再开下一卷</span>
-          </div>
-        </div>
       </div>
     </main>
   )

@@ -25,12 +25,12 @@ import {
   charactersOfDynasty,
   crossesAct,
   defaultSettings,
-  dynasties,
   findCharacter,
   findDynasty,
   facultyKeys,
   initialResources,
   initialSaves,
+  primaryDynasty,
   resourcesMeta,
   retainersOf,
   type Act,
@@ -243,7 +243,7 @@ export function GameApp() {
   }, [memories, hydrated])
 
   const sound = { muted: settings.muted, volume: settings.sfxVolume }
-  const dynasty: Dynasty = findDynasty(dynastyId) ?? dynasties[1]
+  const dynasty: Dynasty = findDynasty(dynastyId) ?? primaryDynasty()
 
   const showToast = (message: string) => {
     setToast(message)
@@ -576,10 +576,6 @@ export function GameApp() {
           progress={dynastyProgress}
           completed={completed}
           onSelect={pickDynasty}
-          onLocked={(d) => {
-            playSound('loss', sound)
-            showToast(`${d.fullName}篇章正在撰写 —— 当前专注大唐`)
-          }}
           onBack={() => {
             playSound('page', sound)
             setView('menu')

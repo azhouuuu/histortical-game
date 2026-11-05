@@ -56,11 +56,9 @@ export function CardCodex({
 
   if (!open) return null
 
-  /* 通用牌分朝立卷 —— 制度牌不能跨代混看，否则图鉴里会显得汉唐宋不分 */
+  /* 通用牌分卷 —— 唐制只在一朝讲得通，与通代战法分开列 */
   const dynastyTitles: { id: string; label: string }[] = [
-    { id: 'han', label: '汉制 · 通用' },
     { id: 'tang', label: '唐制 · 通用' },
-    { id: 'song', label: '宋制 · 通用' },
     { id: 'all', label: '通代' },
   ]
 
@@ -344,5 +342,5 @@ function MemoryGrid({ memories }: { memories: MemoryCard[] }) {
 
 function characterNameOf(id: string) {
   const character = findCharacter(id)
-  return character ? `${character.name} · ${character.dynastyId === 'han' ? '汉' : character.dynastyId === 'tang' ? '唐' : '宋'}` : id
+  return character ? `${character.name} · 唐` : id
 }

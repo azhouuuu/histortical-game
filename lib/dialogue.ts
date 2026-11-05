@@ -21,14 +21,6 @@ export type Npc = {
 }
 
 export const npcs: Record<string, Npc> = {
-  /* 汉 */
-  doutaihou: { id: 'doutaihou', name: '窦太后', title: '太皇太后', portrait: '/images/npcs/doutaihou.jpg' },
-  zhufuyan: { id: 'zhufuyan', name: '主父偃', title: '中大夫', portrait: '/images/npcs/zhufuyan.jpg' },
-  sanghongyang: { id: 'sanghongyang', name: '桑弘羊', title: '御史大夫', portrait: '/images/npcs/sanghongyang.jpg' },
-  liguang: { id: 'liguang', name: '李广', title: '骁骑将军', portrait: '/images/npcs/liguang.jpg' },
-  huoqubing: { id: 'huoqubing', name: '霍去病', title: '骠骑将军', portrait: '/images/npcs/huoqubing.jpg' },
-  liling: { id: 'liling', name: '李陵', title: '骑都尉', portrait: '/images/npcs/liling.jpg' },
-  renan: { id: 'renan', name: '任安', title: '益州刺史', portrait: '/images/npcs/renan.jpg' },
   /* 唐 */
   yuchijingde: {
     id: 'yuchijingde',
@@ -75,14 +67,6 @@ export const npcs: Record<string, Npc> = {
   gaoshi: { id: 'gaoshi', name: '高适', title: '淮南节度使', portrait: '/images/npcs/gaoshi.jpg' },
   lilinpu: { id: 'lilinpu', name: '李林甫', title: '中书令', portrait: '/images/npcs/lilinpu.jpg' },
   anlushan: { id: 'anlushan', name: '安禄山', title: '范阳节度使', portrait: '/images/npcs/anlushan.jpg' },
-  /* 宋 */
-  fanzhongyan: { id: 'fanzhongyan', name: '范仲淹', title: '参知政事', portrait: '/images/npcs/fanzhongyan.jpg' },
-  hanqi: { id: 'hanqi', name: '韩琦', title: '同中书门下平章事', portrait: '/images/npcs/hanqi.jpg' },
-  liding: { id: 'liding', name: '李定', title: '御史中丞', portrait: '/images/npcs/liding.jpg' },
-  yangshichang: { id: 'yangshichang', name: '杨世昌', title: '绵竹道士', portrait: '/images/npcs/yangshichang.jpg' },
-  suguo: { id: 'suguo', name: '苏过', title: '苏轼幼子', portrait: '/images/npcs/suguo.jpg' },
-  yueyun: { id: 'yueyun', name: '岳云', title: '背嵬军统领', portrait: '/images/npcs/yueyun.jpg' },
-  qinhui: { id: 'qinhui', name: '秦桧', title: '尚书左仆射', portrait: '/images/npcs/qinhui.jpg' },
 }
 
 /** who: 'narrator' 旁白 / 'self' 玩家所扮之人 / 其余为 npcs 的键 */
@@ -92,60 +76,6 @@ export type DialogueLine = {
 }
 
 export const intros: Record<string, DialogueLine[]> = {
-  /* ── 汉 · 刘彻 ── */
-  jianyuan: [
-    { who: 'narrator', text: '建元元年，未央宫。诏书墨迹未干，长乐宫的使者已经候在阶下。' },
-    { who: 'doutaihou', text: '听说你要让列侯都回封国去？还要把关卡撤了？' },
-    { who: 'self', text: '孙儿以为，天下苦旧制久矣。' },
-    { who: 'doutaihou', text: '旧制养了你祖父，养了你父亲，也养了大汉四十年。要改，先问过我手里的虎符。' },
-    { who: 'narrator', text: '她的人就站在殿外。今日递出去的每一道诏令，都得先算清一件事：这朝廷，谁说了算。' },
-  ],
-  'tui-en': [
-    { who: 'narrator', text: '元朔二年，宣室殿。主父偃抱舆图入见，图上诸侯封地画得密密麻麻。' },
-    { who: 'zhufuyan', text: '陛下请看：齐七十城，楚四十城。嫡长子全数承袭，其余子弟一无所得。' },
-    { who: 'self', text: '朕若下诏削藩，七国之乱便是前车。' },
-    { who: 'zhufuyan', text: '所以不削。令诸侯推恩，分地与子弟，人人得侯，人人谢陛下。' },
-    { who: 'narrator', text: '刀裹在绸子里。可绸子怎么裹、先裹哪一家，仍要一笔一笔算。' },
-  ],
-  luntai: [
-    { who: 'narrator', text: '征和四年，甘泉宫。案上两份奏章，一份请屯田轮台，一份是关东流民的状纸。' },
-    { who: 'sanghongyang', text: '轮台以东水草丰美。募民屯田，岁得谷数百万石，西域可久驻。' },
-    { who: 'self', text: '国库还剩多少？' },
-    { who: 'sanghongyang', text: '够打一仗，不够打两仗。可若不屯田，前功尽弃。' },
-    { who: 'narrator', text: '打了四十年，大宛、匈奴、南越，处处都还留着口子。这一回，钱和命只能先给一样。' },
-  ],
-
-  /* ── 汉 · 卫青 ── */
-  longcheng: [
-    { who: 'narrator', text: '元光六年，出塞。四路骑兵各万骑，你这一路，眼前是匈奴祭天的龙城。' },
-    { who: 'liguang', text: '我走雁门，你出上谷。斥候说龙城只有老弱 —— 可斥候也这么说过，骗了我三回。' },
-    { who: 'self', text: '卫青初出塞，愿听将军一言。' },
-    { who: 'liguang', text: '只一句：别信别人报的敌情，只信你自己派出去的人。走。' },
-    { who: 'narrator', text: '四路已发，公孙敖失了七千骑，公孙贺无功而返。风从北边来，接下来怎么走，全看手上的牌。' },
-  ],
-  mobei: [
-    { who: 'narrator', text: '元狩四年，漠北。出塞千余里，你与单于本部遇上了。' },
-    { who: 'huoqubing', text: '舅舅，单于把辎重放在后面。给我八千骑，我绕到他背后去。' },
-    { who: 'self', text: '风沙一起，两军对面不相见。你若绕不回来 ——' },
-    { who: 'huoqubing', text: '绕不回来，你就当我已经死在漠北。总好过在这儿等日头落干净。' },
-    { who: 'narrator', text: '日将落，风沙大起。退则全军溃，进则胜负未知。武刚车已列好，剩下的是哪一道口子先撕。' },
-  ],
-
-  /* ── 汉 · 司马迁 ── */
-  liling: [
-    { who: 'narrator', text: '天汉二年，殿上。李陵五千步卒没于浚稽山，满朝皆言其罪。' },
-    { who: 'liling', text: '（三日前，他出塞前来辞行）' },
-    { who: 'liling', text: '子长，我此去五千步卒，无援。若我不回，你替我说句话。' },
-    { who: 'self', text: '（如今他降了。殿上三十余人，都在等你开口）' },
-    { who: 'narrator', text: '说一句真话，可能连自己的命一起赔进去。可若不说，那句托付就烂在心里。' },
-  ],
-  baorenan: [
-    { who: 'narrator', text: '太始四年，长安。任安从益州来书，责你「不能推贤进士」。' },
-    { who: 'renan', text: '子长，你位居中书，为何一言不发？' },
-    { who: 'self', text: '我若说得出话，就不在这间屋里写字了。' },
-    { who: 'renan', text: '那我便当你是认了命。' },
-    { who: 'narrator', text: '回信，等于把刑后的伤口摊开给人看；不回，等于认下这句「认命」。笔在手里，重得很。' },
-  ],
 
   /* ── 唐 · 李世民 ── */
   qibing: [
@@ -278,60 +208,6 @@ export const intros: Record<string, DialogueLine[]> = {
     { who: 'narrator', text: '修屋要钱，写诗不换钱。天亮之前，得先决定哪一个。' },
   ],
 
-  /* ── 宋 · 赵祯 ── */
-  qingli: [
-    { who: 'narrator', text: '庆历三年，政事堂。西夏战事刚歇，岁币与军费压得国库见底。' },
-    { who: 'fanzhongyan', text: '明黜陟、抑侥幸、精贡举、择官长 —— 十条，条条动的是官员的饭碗。' },
-    { who: 'self', text: '希文，你可知动饭碗的人，最后都被饭碗砸？' },
-    { who: 'fanzhongyan', text: '臣知道。可不动，砸的是天下。' },
-    { who: 'narrator', text: '十道条陈已经摊在案上。能推几条、先推哪几条，全看你这一支笔。' },
-  ],
-  lichu: [
-    { who: 'narrator', text: '嘉祐元年，福宁殿。你暴病数日不省人事，醒来时韩琦守在帘外。' },
-    { who: 'hanqi', text: '陛下醒了。臣有一事，今日必得说。' },
-    { who: 'self', text: '说。' },
-    { who: 'hanqi', text: '三位皇子皆早夭，国本未定。陛下若再不立嗣，臣等不敢退。' },
-    { who: 'narrator', text: '烛已烧到根。宫门外，百官在等一个名字。' },
-  ],
-
-  /* ── 宋 · 苏轼 ── */
-  wutai: [
-    { who: 'narrator', text: '元丰二年，御史台狱。窗外那棵柏树上，落满了乌鸦。' },
-    { who: 'liding', text: '「根到九泉无曲处，世间惟有蛰龙知」—— 陛下是飞龙，你偏去地下寻蛰龙，是何意？' },
-    { who: 'self', text: '诗是咏桧。御史要它是什么意，它就是什么意。' },
-    { who: 'liding', text: '既如此，画押吧。认了，还能留一条命。' },
-    { who: 'narrator', text: '一百多处「讥讽」，条条都能死人。纸上写什么，是你现在唯一还能作主的事。' },
-  ],
-  chibi: [
-    { who: 'narrator', text: '元丰五年七月既望，黄州赤壁。江上月色极好。' },
-    { who: 'yangshichang', text: '子瞻，如此月色，不饮可惜。我带了一坛酒，还有一支洞箫。' },
-    { who: 'self', text: '我在此三年，俸禄断绝，靠东坡那几亩地活着。倒也不算坏。' },
-    { who: 'yangshichang', text: '那就泛舟到赤壁之下。今夜不谈功名。' },
-    { who: 'narrator', text: '船已解缆。这一夜怎么过、写成什么，都在你手上。' },
-  ],
-  duhai: [
-    { who: 'narrator', text: '绍圣四年，雷州海岸。六十二岁，再贬儋州。' },
-    { who: 'suguo', text: '爹，书箱我捆在船板上了。风浪大，您把绳子再系一道。' },
-    { who: 'self', text: '过了海，就是天涯。你怕不怕？' },
-    { who: 'suguo', text: '怕。可您六十二了都不怕，我二十三怕什么。' },
-    { who: 'narrator', text: '船就要开。带什么过海、留下什么，都得在这半个时辰里定下来。' },
-  ],
-
-  /* ── 宋 · 岳飞 ── */
-  yancheng: [
-    { who: 'narrator', text: '绍兴十年，郾城。兀术合兵十二万南下，你手中不满两万。' },
-    { who: 'yueyun', text: '爹，拐子马列在正面了。给我八百背嵬，我带刀斧手冲他两翼。' },
-    { who: 'self', text: '拐子马三骑相连。砍马腿，你自己也回不来几骑。' },
-    { who: 'yueyun', text: '那就别回来那么多骑。' },
-    { who: 'narrator', text: '铁甲在日下连成一片。这一仗怎么打、先打哪一处，得在鼓响之前定下。' },
-  ],
-  fengbo: [
-    { who: 'narrator', text: '绍兴十一年，大理寺狱。狱卒递来纸笔，说招了便可活。' },
-    { who: 'qinhui', text: '鹏举，国家有何负于你？' },
-    { who: 'self', text: '我所负者，是北方那些还在等的人。' },
-    { who: 'qinhui', text: '案卷上写着三个字：莫须有。签了，还能全尸回乡。' },
-    { who: 'narrator', text: '纸就在眼前。这一笔落下去，写的是自己的命，还是百年后的名声。' },
-  ],
 }
 
 export function introOf(eventId: string): DialogueLine[] {

@@ -133,27 +133,6 @@ export type EndingVerdict = {
 
 /** 每个人物五个结局的名字 —— 同一套判定，落到不同人身上说法不同 */
 const endingTitles: Record<string, Record<EndingId, string>> = {
-  wudi: {
-    shengshi: '汉家极盛',
-    baye: '封狼居胥',
-    quanshu: '内外朝之主',
-    shoucheng: '文景之续',
-    qingfu: '轮台罪己',
-  },
-  weiqing: {
-    shengshi: '大将军门下',
-    baye: '漠南无王庭',
-    quanshu: '椒房之亲',
-    shoucheng: '谨守臣节',
-    qingfu: '功高不见容',
-  },
-  simaqian: {
-    shengshi: '藏之名山',
-    baye: '究天人之际',
-    quanshu: '中书令',
-    shoucheng: '太史令',
-    qingfu: '李陵之祸',
-  },
   taizong: {
     shengshi: '贞观之治',
     baye: '天可汗',
@@ -174,27 +153,6 @@ const endingTitles: Record<string, Record<EndingId, string>> = {
     quanshu: '闭门自守',
     shoucheng: '卫国公',
     qingfu: '功疑',
-  },
-  renzong: {
-    shengshi: '嘉祐之治',
-    baye: '庆历边事',
-    quanshu: '垂拱而治',
-    shoucheng: '仁宗盛治',
-    qingfu: '三冗之弊',
-  },
-  sushi: {
-    shengshi: '东坡居士',
-    baye: '边帅之才',
-    quanshu: '元祐党人',
-    shoucheng: '杭州遗爱',
-    qingfu: '乌台诗案',
-  },
-  yuefei: {
-    shengshi: '还我河山',
-    baye: '直捣黄龙',
-    quanshu: '十二道金牌',
-    shoucheng: '中兴四将',
-    qingfu: '风波亭',
   },
 }
 
