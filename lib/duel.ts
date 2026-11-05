@@ -6,14 +6,18 @@ import type { FacultyState, ResourceKey } from './game-data'
 
    规则只有六条：
      1. 你每回合有四点心力。出牌要花心力，心力用完就出不了牌，只能结束回合
-     2. 打出的攻击牌会飞到画面正中：他若还有闪避，就闪开（这一手白打）；
-        闪避用尽，就实打实挨一下
+     2. 打出的攻击牌会飞到画面正中：他手里有没有闪避，你看不出来 ——
+        可能空手，也可能正等着你这一下。这一手赌的是他手里那口气
      3. 他的六路守备不一样 —— 他武备厚，你的武力牌就打不出全额；
         他的弱点那一路守备最薄，专打那里最疼
-     4. 你按「结束回合」，他才出手。他每出一招，你有一次机会用闪避牌挡下 ——
+     4. 你按「结束回合」，他才出手。他这一回合要打哪几路，事先不亮 ——
+        牌翻过来的那一瞬才知道。你有一次机会用闪避牌挡下，
         但闪避也要心力。心力见底，手里攥着闪避牌也躲不开
      5. 心力只在下一回合开头恢复，这一回合花光了就是花光了
      6. 他的气力压到溃败线，他就退了；你的气力归零，这一则就失手了
+
+   手牌是留着的：每回合补四张、上限八张。打不完的牌不会消失，
+   所以「这一手现在舍不得打」是个真选项 —— 牌可以攒，命不能攒。
 
    为什么攻与守要共用一条心力：
    能打多少，取决于你留了多少。每一次贪刀，都是在拿下一回合的命换。 */
@@ -71,21 +75,40 @@ export type Opponent = {
   weak: ResourceKey
   /** 意图池 */
   intents: Intent[]
-  /** 每回合亮几条意图 */
+  /** 每回合抽几条意图出手 */
   perTurn: 1 | 2
+  /** 心魔型：没有实体，只以墨团与名号出场（疾、旧账、馋这类） */
+  shadow?: boolean
   /** 他退了之后说的话 */
   yieldLine: string
 }
 
-/** 一局打几回合 */
-export const DUEL_TURNS = 4
+/** 一局打几回合（招式藏起来之后放宽到五回合，详见 turnsOf） */
+export const DUEL_TURNS = 5
 /** 每回合的心力 —— 攻与守共用这一条 */
 export const ENERGY_PER_TURN = 4
-export const HAND_SIZE = 5
+/** 每回合补几张牌 */
+export const DRAW_PER_TURN = 4
+/** 手牌上限：打不完的留着，攒到八张就补不进来了 */
+export const HAND_MAX = 8
+/** 开局那一手 */
+export const HAND_SIZE = 4
 /** 教学局的手牌：三张 */
 export const TUTORIAL_HAND = 3
-/** 他每回合能闪几次。只有一次，所以他挡得住你的第一刀，挡不住第二刀 */
-export const FOE_DODGE = 1
+
+/**
+ * 他这一回合手里攥着几张闪避 —— 开局抽，不告诉你。
+ *
+ * 从前这里写死一次：你打第一刀必被闪、第二刀必中，于是「怎么打」有标准答案。
+ * 现在有时空手，有时连挡两下。空手的那一回合，你的重牌才有意义 ——
+ * 所以要试，要赌；但空手的时候比带防的时候多，赌才有得赚。
+ */
+export function rollFoeDodge(): number {
+  const r = Math.random()
+  if (r < 0.45) return 0
+  if (r < 0.87) return 1
+  return 2
+}
 
 /** 六路守备：他这一路守得厚，你这一路就打不穿 */
 export type Guard = Record<CardDomain, number>
@@ -201,8 +224,10 @@ export type DuelState = {
   stats: FacultyState
   /** 他的六路守备 */
   guard: Guard
-  /** 本回合他要出的招 —— 早就亮给你看 */
+  /** 本回合他要出的招 —— 回合开始时才抽，抽完就藏，不摆给你看 */
   pending: Intent[]
+  /** 上一回合他出的那几路：只为让这一次别抽到同一种 */
+  lastKinds: IntentKind[]
   /** 哪几条已经被你闪过 */
   answered: number[]
   /** 他这一回合还能闪几次 */
@@ -253,10 +278,10 @@ function shuffle<T>(list: T[]): T[] {
  * 亮意图：从池里抽 perTurn 条，尽量不和上一回合重复同一种。
  * 固守不进连抽——连续固守会让对局空转。
  */
-function rollIntents(opponent: Opponent, previous: Intent[], turn: number): Intent[] {
+function rollIntents(opponent: Opponent, previousKinds: IntentKind[], turn: number): Intent[] {
   const pool = shuffle(opponent.intents)
   const picked: Intent[] = []
-  const prevKinds = new Set(previous.map((i) => i.kind))
+  const prevKinds = new Set(previousKinds)
   for (const intent of pool) {
     if (picked.length >= opponent.perTurn) break
     if (intent.kind === '固守' && turn === 1) continue
@@ -269,17 +294,19 @@ function rollIntents(opponent: Opponent, previous: Intent[], turn: number): Inte
 }
 
 /**
- * 发一手牌。
+ * 摸牌：把上一回合没打完的留着，再补 count 张，直到手上限。
  *
- * 比对手慢一步，就永远躲不开他那两下 —— 所以每回合摸到的手里
- * 至少留一张闪避牌：牌堆里翻得到就换进来。
- * 这不是放水，是不让「没摸到避牌」变成输掉一局的唯一原因。
+ * 手牌不再整手换掉。打不完的牌留在手里，「这张现在不舍得打」从此是个
+ * 真选项 —— 攒着的那张重牌，可以等到他露了破绽再落。
+ *
+ * 唯一的兜底：补完之后手里一张避牌也没有时，从牌堆里换一张进来。
+ * 这不是放水，是不让「四张全摸到攻牌」变成输掉一局的唯一原因。
  */
-function drawHand(state: DuelState, count: number): DuelState {
+function drawCards(state: DuelState, count: number): DuelState {
   let draw = [...state.draw]
   let discard = [...state.discard]
-  const hand: PlayCard[] = []
-  const take = () => {
+  const hand = [...state.hand]
+  const take = (): PlayCard | null => {
     if (draw.length === 0) {
       if (discard.length === 0) return null
       draw = shuffle(discard)
@@ -287,12 +314,13 @@ function drawHand(state: DuelState, count: number): DuelState {
     }
     return draw.pop() ?? null
   }
-  for (let i = 0; i < count; i += 1) {
+  const room = Math.max(0, HAND_MAX - hand.length)
+  const want = Math.min(count, room)
+  for (let i = 0; i < want; i += 1) {
     const card = take()
     if (!card) break
     hand.push(card)
   }
-  /* 一张避牌都没有：把牌堆里最近的一张避牌换进手里 */
   if (!hand.some((c) => c.kind === 'dodge')) {
     const at = draw.findIndex((c) => c.kind === 'dodge')
     if (at >= 0 && hand.length > 0) {
@@ -312,18 +340,16 @@ export function startDuel(
     stats?: FacultyState
     /** 教学局：只发三张牌、每回合只亮一条意图、气力加厚 */
     tutorial?: boolean
-    /** 这一局给几回合 —— 三回合的短局，他的气力按比例压一点 */
+    /** 这一局给几回合 */
     turns?: number
   } = {},
 ): DuelState {
   const { vigor = DEFAULT_VIGOR, stats, tutorial = false, turns = DUEL_TURNS } = opts
-  /* 三回合的短局本来就少一次出手，气力再不压，这一局根本打不完 */
-  const span = turns <= 3 ? 0.84 : 1
   const pile = shuffle(deck)
   const baseFaculties: FacultyState =
     stats ?? ({ zhi: 60, zheng: 60, wu: 60, tong: 60, mei: 60, yi: 60 } as FacultyState)
 
-  const full = Math.round(opponent.hp * span)
+  const full = opponent.hp
   /* 教学局：把他的气力压到「再打两下就退」的位置 ——
      第一局的目的是让人做完那三个动作，不是卡在「差 5 点」上 */
   const maxHp = tutorial ? Math.min(full, opponent.breakAt + 8) : full
@@ -339,10 +365,11 @@ export function startDuel(
     maxEnergy: ENERGY_PER_TURN,
     stats: baseFaculties,
     guard: guardOf(opponent),
-    /* 开局就把他这一回合的动向亮出来 —— 牌桌上的决策从第一眼就开始 */
-    pending: rollIntents(tutorial ? { ...opponent, perTurn: 1 } : opponent, [], 1),
+    /* 开局不亮他这一回合要干什么 —— 牌翻过来才知道，这才是博弈 */
+    pending: [],
+    lastKinds: [],
     answered: [],
-    foeDodge: FOE_DODGE,
+    foeDodge: rollFoeDodge(),
     foeIndex: 0,
     hand: [],
     draw: pile,
@@ -351,7 +378,7 @@ export function startDuel(
     phase: 'play',
     tutorial,
   }
-  const dealt = drawHand(base, tutorial ? TUTORIAL_HAND : HAND_SIZE)
+  const dealt = drawCards(base, tutorial ? TUTORIAL_HAND : HAND_SIZE)
   return { ...dealt, hand: dealt.hand }
 }
 
@@ -496,21 +523,25 @@ export type FoeEvent =
 /**
  * 结束你的回合，轮到他。
  *
- * 他这一回合要打哪几路，**开局就摆在案上了** —— 牌桌上那排「动向」就是。
- * 这里不再临场抽：抽签发生在上一回合结束、该亮的时候，抽完就亮。
- * 于是「读他」不是读心，是算账：他打两下，你只有四点心力，
- * 闪两下就没力气还手，硬吃一下才打得出去 —— 这一局玩的是这个取舍。
+ * 他这一回合要打哪几路，**此刻才从自己的招里抽出来** —— 牌桌上不再有「动向」。
+ * 你能依仗的只有对局外的判断：他惯用哪一路、他守得最薄的那一路在哪。
+ * 至于他手里有没有闪避，同样不告诉 —— 你打过去，牌翻开才知道。
  */
 export function beginFoeTurn(state: DuelState, opponent: Opponent): DuelState {
   if (state.phase !== 'play') return state
-  const pending = state.pending.length
-    ? state.pending
-    : rollIntents(
-        state.tutorial ? { ...opponent, perTurn: 1 } : opponent,
-        [],
-        state.turn,
-      )
-  return { ...state, phase: 'foe', foeIndex: 0, pending, answered: [] }
+  const pending = rollIntents(
+    state.tutorial ? { ...opponent, perTurn: 1 } : opponent,
+    state.lastKinds,
+    state.turn,
+  )
+  return {
+    ...state,
+    phase: 'foe',
+    foeIndex: 0,
+    pending,
+    lastKinds: pending.map((i) => i.kind),
+    answered: [],
+  }
 }
 
 /**
@@ -573,25 +604,20 @@ export function resolveFoeStep(
     return { state: { ...next, foeIndex, phase: 'drawn' }, event, advanced: true }
   }
 
-  /* 下一回合：心力回满，手牌重发 */
+  /* 下一回合：心力回满，手牌留着，再补四张 */
   const fresh: DuelState = {
     ...next,
     turn: state.turn + 1,
     phase: 'play',
     energy: state.maxEnergy,
     foeIndex: 0,
-    foeDodge: FOE_DODGE,
+    /* 他攒着的闪避不跨回合 —— 下一回合又是新的一口气，抽几张不告诉你 */
+    foeDodge: rollFoeDodge(),
     answered: [],
     played: [],
-    discard: [...next.discard, ...next.hand],
-    hand: [],
-    pending: rollIntents(
-      state.tutorial ? { ...opponent, perTurn: 1 } : opponent,
-      state.pending,
-      state.turn + 1,
-    ),
+    pending: [],
   }
-  return { state: drawHand(fresh, state.tutorial ? TUTORIAL_HAND : HAND_SIZE), event, advanced: true }
+  return { state: drawCards(fresh, DRAW_PER_TURN), event, advanced: true }
 }
 
 /** 三条结局里，只有「胜」算走通 */
@@ -616,14 +642,12 @@ export function closeEmptyFoeTurn(state: DuelState, left: number): DuelState {
     phase: 'play',
     energy: state.maxEnergy,
     foeIndex: 0,
-    foeDodge: FOE_DODGE,
+    foeDodge: rollFoeDodge(),
     answered: [],
     played: [],
-    discard: [...state.discard, ...state.hand],
-    hand: [],
     pending: [],
   }
-  return drawHand(fresh, state.tutorial ? TUTORIAL_HAND : HAND_SIZE)
+  return drawCards(fresh, DRAW_PER_TURN)
 }
 
 export const phaseLabel: Record<DuelPhase, string> = {

@@ -29,8 +29,9 @@ import {
   closeEmptyFoeTurn,
   currentFoeStep,
   damageOf,
+  DRAW_PER_TURN,
   emptyTally,
-  intentHit,
+  HAND_MAX,
   isSpent,
   playCard as commitCard,
   resolveFoeStep,
@@ -40,7 +41,7 @@ import {
   type FoeStep,
   type Opponent,
 } from '@/lib/duel'
-import { turnsOf } from '@/lib/opponents'
+import { portraitOf, turnsOf } from '@/lib/opponents'
 import { composeEcho, type Beat } from '@/lib/narrative'
 import { RESOURCE_LABEL } from '@/lib/paths'
 import { cn } from '@/lib/utils'
@@ -191,7 +192,7 @@ export function GameScreen({
   const [hurt, setHurt] = useState(0)
   /** 心力回满的那一下：让蓝条走一道亮 */
   const [refill, setRefill] = useState(0)
-  /** 一回合落幕，一道朱线横过去 —— 四回合的短局，节奏得让人听见 */
+  /** 一回合落幕，一道朱线横过去 —— 短局里节奏得让人听见 */
   const [turnCut, setTurnCut] = useState(0)
   useEffect(() => {
     if (duel.turn <= 1) return
@@ -477,11 +478,19 @@ export function GameScreen({
                       {showHints ? (
                         <p className="flex min-w-0 items-center gap-1.5 text-[10px] tracking-[0.14em] text-gold/55">
                           <Sparkles className="size-3 shrink-0" aria-hidden="true" />
-                          <span className="truncate">{hintOf(duel)}</span>
+                          <span className="truncate">{hintOf(duel, turns)}</span>
                         </p>
                       ) : (
                         <span />
                       )}
+                      <span
+                        className="ml-auto shrink-0 font-display text-[10px] leading-none tracking-[0.1em] tabular-nums text-paper/35"
+                        aria-label={`手牌 ${duel.hand.length} / ${HAND_MAX}`}
+                        title={`手牌 ${duel.hand.length} / ${HAND_MAX} —— 每回合补 ${DRAW_PER_TURN} 张`}
+                      >
+                        牌 {duel.hand.length}
+                        <span className="text-paper/20">/{HAND_MAX}</span>
+                      </span>
                       <button
                         type="button"
                         aria-label="结束回合"
@@ -489,7 +498,7 @@ export function GameScreen({
                         onClick={finishTurn}
                         disabled={duel.phase !== 'play'}
                         className={cn(
-                          'group ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-sm border px-3.5 text-xs tracking-[0.2em] transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:opacity-40',
+                          'group flex h-9 shrink-0 items-center gap-1.5 rounded-sm border px-3.5 text-xs tracking-[0.2em] transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:opacity-40',
                           spent || lastTurn
                             ? 'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:brightness-110'
                             : 'border-gold/50 bg-ink/50 text-gold hover:border-gold hover:bg-gold/15',
@@ -561,13 +570,18 @@ export function GameScreen({
 }
 
 /** 手牌上方那一句提示：这一回合该怎么花心力 */
-function hintOf(duel: DuelState) {
+function hintOf(duel: DuelState, turns: number) {
   if (duel.phase === 'foe') return '他的牌过来了 —— 手里有避牌就能挡'
   /* 手上只剩避牌时 isSpent 也为真，但心力其实还剩着 —— 别把它说成「心力尽了」 */
   if (isSpent(duel)) {
     return duel.energy > 0 ? '手上只剩避牌，这一回合打不出手 —— 结束吧' : '心力尽了，这一回合再出不了牌'
   }
-  if (duel.foeDodge > 0) return '他还能闪一次 —— 先用小牌试他，重的那手才落得下去'
+  /* 手里的回合快用完了：该抢了。藏起来的招本来就值得试探，但不能试到收卷 */
+  const left = turns - duel.turn
+  const need = Math.max(0, duel.maxHp - duel.breakAt) - Math.max(0, duel.maxHp - duel.hp)
+  if (left <= 1) return `就剩这一回合 —— 还差 ${need} 点，压不下去便是未竟`
+  if (left === 2) return `只剩两回合 —— 还差 ${need} 点，该抢了`
+  if (duel.hand.length <= 2) return '手牌不多了 —— 结束回合还能补几张回来'
   if (duel.vigor <= duel.maxVigor * 0.4) return '气力见底了，回气的牌比多砍一刀要紧'
   return '他的六路守备不一样 —— 打弱的那一路最疼'
 }
@@ -593,6 +607,7 @@ function OpponentStage({
   const ratio = duel.maxHp === 0 ? 0 : (duel.hp / duel.maxHp) * 100
   const breakRatio = (duel.breakAt / duel.maxHp) * 100
   const close = duel.hp <= duel.breakAt * 1.35
+  const face = portraitOf(opponent)
 
   return (
     <section
@@ -603,26 +618,27 @@ function OpponentStage({
         hurt > 0 ? 'border-rust/70 animate-opp-hit' : 'border-rust/30',
       )}
     >
-      {/* 立绘：贴右侧，左缘化进墨里 */}
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-[38%] sm:w-[27%] sm:max-w-[240px]">
-        {opponent.portrait ? (
+      {/* 立绘：贴右侧，左缘化进墨里。没有画像的心魔用墨团 */}
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-[46%] sm:w-[34%] sm:max-w-[300px]">
+        {face ? (
           <Image
-            src={opponent.portrait}
+            src={face}
             alt=""
             fill
             priority
-            sizes="(max-width: 640px) 40vw, 240px"
-            className="animate-opp-breathe object-cover object-top"
+            sizes="(max-width: 640px) 46vw, 300px"
+            className="animate-opp-breathe object-cover"
             style={{
-              maskImage: 'linear-gradient(to right, transparent 0%, #000 26%)',
-              WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 26%)',
+              objectPosition: '50% 12%',
+              maskImage: 'linear-gradient(to right, transparent 0%, #000 24%)',
+              WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 24%)',
               filter: 'sepia(0.2) saturate(0.9) contrast(1.03) brightness(0.95)',
             }}
           />
         ) : (
           <InkFace name={opponent.name} showName={false} />
         )}
-        <span className="absolute inset-0 bg-[linear-gradient(to_right,oklch(0.155_0.02_44/0.96)_0%,oklch(0.155_0.02_44/0.4)_16%,transparent_52%)]" />
+        <span className="absolute inset-0 bg-[linear-gradient(to_right,oklch(0.155_0.02_44/0.96)_0%,oklch(0.155_0.02_44/0.35)_18%,transparent_56%)]" />
         <span className="absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(to_top,oklch(0.15_0.02_44/0.95),transparent)]" />
       </div>
 
@@ -645,6 +661,9 @@ function OpponentStage({
             <h2 className="mt-0.5 font-display text-[24px] leading-[1.05] tracking-[0.04em] text-paper [text-shadow:0_2px_18px_oklch(0.1_0_0/0.8)] sm:text-[32px]">
               {opponent.name}
             </h2>
+            <p className="mt-1 truncate text-[10px] tracking-[0.14em] text-paper/45">
+              {opponent.title}
+            </p>
           </div>
 
           <button
@@ -657,55 +676,8 @@ function OpponentStage({
           </button>
         </div>
 
-        {/* 他这一回合的动向 —— 开局就摆出来。你只有四点心力，
-            闪得掉两下就还不了手，想还手就得硬吃一下：这一局赌的是这个 */}
-        {duel.pending.length > 0 && (
-          <div
-            className="mt-2 flex flex-wrap items-center gap-1.5"
-            aria-label={`他这回合的动向：${duel.pending
-              .map((it) => `${it.kind}${it.heal ? `回顾${it.heal}` : intentHit(it, opponent.weak).final}`)
-              .join('、')}`}
-          >
-            <span className="text-[9px] tracking-[0.3em] text-rust/55">动 向</span>
-            {duel.pending.map((intent, i) => {
-              const { final, weak } = intentHit(intent, opponent.weak)
-              const done = duel.answered.includes(i) || (duel.phase === 'foe' && i < duel.foeIndex)
-              const now = duel.phase === 'foe' && i === duel.foeIndex
-              return (
-                <span
-                  key={`${intent.kind}-${i}`}
-                  style={{ animationDelay: `${i * 120}ms` }}
-                  className={cn(
-                    'animate-rise flex items-baseline gap-1 rounded-[1px] border px-1.5 py-[3px] font-display text-[12px] leading-none tracking-[0.08em] transition-all duration-300',
-                    done
-                      ? 'border-paper/12 bg-transparent text-paper/25 line-through'
-                      : now
-                        ? 'border-rust/80 bg-rust/20 text-paper shadow-[0_0_14px_-2px_oklch(0.6_0.15_32/0.8)]'
-                        : 'border-rust/45 bg-rust/10 text-paper/85',
-                  )}
-                >
-                  {intent.kind}
-                  <b
-                    className={cn(
-                      'font-display text-[13px] tabular-nums',
-                      done ? 'text-paper/25' : intent.heal ? 'text-spirit' : 'text-rust',
-                    )}
-                  >
-                    {intent.heal ? `+${intent.heal}` : `−${final}`}
-                  </b>
-                  {weak && !done && (
-                    <i className="not-italic text-[9px] tracking-[0.1em] text-gold/80">弱</i>
-                  )}
-                </span>
-              )
-            })}
-            <span className="ml-auto hidden text-[9.5px] tracking-[0.1em] text-paper/30 sm:inline">
-              闪一下 1 心力
-            </span>
-          </div>
-        )}
-
-        {/* 气力条 + 这一回合还剩几次闪避 */}
+        {/* 他这一回合要打哪几路、手里有没有避牌，都不再摆出来 ——
+            牌翻过来才知道。牌桌上剩下的信息只有两条：他有多经打，以及他会闪。 */}
         <div className="mt-auto pt-2.5">
           <div className="flex items-center gap-2">
             <span className="text-[11px] tracking-[0.28em] text-rust/90">气 力</span>
@@ -713,37 +685,37 @@ function OpponentStage({
               <span className="text-[21px]">{duel.hp}</span>
               <span className="text-[12px] text-paper/45">/ {duel.maxHp}</span>
             </span>
-            <span className="relative h-[11px] flex-1 overflow-hidden rounded-[1px] bg-paper/12">
+            <span
+              className={cn(
+                'relative h-[11px] flex-1 overflow-hidden rounded-[1px] transition-colors',
+                /* 将破时连底槽也一起暖起来 —— 光一条细黄在暗褐底上太容易被吞掉 */
+                close
+                  ? 'bg-[oklch(0.36_0.05_74/0.85)] shadow-[0_0_16px_oklch(0.9_0.17_88/0.45)]'
+                  : 'bg-paper/12',
+              )}
+            >
               <span
                 className={cn(
                   'absolute inset-y-0 left-0 transition-[width] duration-500 ease-out',
-                  close ? 'bg-gold' : 'bg-[linear-gradient(to_right,oklch(0.62_0.16_32),oklch(0.7_0.15_36))]',
+                  close
+                    ? 'bg-[linear-gradient(to_right,oklch(0.88_0.19_82),oklch(0.97_0.17_96))] shadow-[0_0_14px_oklch(0.9_0.17_88/0.8)]'
+                    : 'bg-[linear-gradient(to_right,oklch(0.62_0.16_32),oklch(0.7_0.15_36))]',
                 )}
                 style={{ width: `${ratio}%` }}
-              />
+              >
+                {/* 顶面一道高光，让这条金从底纹里立起来 */}
+                {close && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-[3px] bg-[linear-gradient(to_bottom,oklch(1_0.08_96/0.85),transparent)]"
+                  />
+                )}
+              </span>
               <span
                 aria-hidden="true"
                 className="absolute inset-y-[-3px] w-px bg-gold/85 shadow-[0_0_6px_oklch(0.74_0.09_80/0.9)]"
                 style={{ left: `${breakRatio}%` }}
               />
-            </span>
-            {/* 他这一回合还能闪几次 */}
-            <span
-              className="flex shrink-0 items-center gap-1 pl-1"
-              aria-label={`他还能闪避 ${duel.foeDodge} 次`}
-            >
-              <span className="text-[9px] tracking-[0.2em] text-spirit/60">避</span>
-              {Array.from({ length: Math.max(1, 1) }).map((_, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    'size-2 rotate-45 rounded-[1px] transition-all duration-300',
-                    i < duel.foeDodge
-                      ? 'bg-spirit shadow-[0_0_7px_oklch(0.7_0.11_236/0.75)]'
-                      : 'border border-paper/25 bg-transparent',
-                  )}
-                />
-              ))}
             </span>
           </div>
           <p className="mt-1 flex items-center gap-2 text-[11px] tracking-[0.06em] text-gold/85">
@@ -931,6 +903,8 @@ function Hand({
 }) {
   const count = duel.hand.length
   const middle = (count - 1) / 2
+  /* 手牌是攒着的，有时会有七八张 —— 超过五张就让它们叠一点，像手里攥着的一把 */
+  const overlap = count > 5 ? Math.min(26, (count - 5) * 9) : 0
 
   /* 翻面：桌面悬停即看，触屏按住 0.4 秒翻过来 */
   const [peek, setPeek] = useState<{ card: PlayCard; mode: 'hover' | 'hold' } | null>(null)
@@ -987,6 +961,7 @@ function Hand({
               style={{
                 transform: `rotate(${lean.toFixed(2)}deg)`,
                 marginBottom: `${lift.toFixed(1)}px`,
+                marginLeft: index === 0 ? 0 : -overlap,
                 zIndex: 10 + index,
                 animationDelay: `${index * 45}ms`,
               }}
@@ -1156,7 +1131,7 @@ function TakeCard({ damage, onTake }: { damage: number; onTake: () => void }) {
       type="button"
       onClick={onTake}
       aria-label={`硬吃这一击，掉 ${damage} 气力`}
-      className="group flex aspect-[150/176] w-[96px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[3px] border-2 border-dashed border-rust/45 bg-[oklch(0.145_0.015_42/0.94)] transition-colors hover:border-rust hover:bg-[oklch(0.21_0.035_38/0.96)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold sm:w-[116px]"
+      className="group flex aspect-[150/176] w-[clamp(70px,13.6vh,96px)] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[3px] border-2 border-dashed border-rust/45 bg-[oklch(0.145_0.015_42/0.94)] transition-colors hover:border-rust hover:bg-[oklch(0.21_0.035_38/0.96)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
     >
       <span className="font-display text-[32px] leading-none text-[oklch(0.86_0.11_46)] transition-transform group-hover:scale-110">
         受
@@ -1169,7 +1144,11 @@ function TakeCard({ damage, onTake }: { damage: number; onTake: () => void }) {
   )
 }
 
-/** 他出手时的那一问：拿手里哪张避牌挡，还是受这一下 */
+/** 他出手：牌翻过来、落在牌桌正中 —— 你从自己这一手牌里挑一张挡，或者受着。
+ *
+ *  从前这里只把「避牌」挑出来问你，手里其余几张不露面，看着像弹窗在审问你。
+ *  现在整手牌都摊在桌面上：能挡的那几张亮着，挡不了的暗下去并写清缘由
+ *  （不是避牌 / 心力不够）。选哪张、还是干脆受一下，都在同一张桌子上完成。 */
 function FoeTurnStage({
   foe,
   duel,
@@ -1185,91 +1164,124 @@ function FoeTurnStage({
   onTake: () => void
 }) {
   const waiting = !foe.result && foe.step.damage > 0
-  const dodges = duel.hand.filter((c) => c.kind === 'dodge')
-  const affordable = dodges.filter((c) => c.cost <= duel.energy)
+  const blocked = duel.hand.filter((c) => c.kind === 'dodge' && c.cost <= duel.energy).length
 
   return (
-    <div
-      aria-live="polite"
-      className="fixed inset-0 z-[47] flex flex-col items-center justify-center overflow-y-auto px-4 py-6"
-    >
-      <span aria-hidden="true" className="absolute inset-0 bg-[oklch(0.09_0.008_50/0.74)] backdrop-blur-[1px]" />
+    <div aria-live="polite" className="fixed inset-0 z-[47] flex flex-col overflow-hidden">
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 bg-[oklch(0.075_0.008_46/0.88)] backdrop-blur-[2px]"
+      />
 
-      <div className="relative flex w-full max-w-[520px] flex-col items-center gap-3">
-        {/* 他飞过来的那张牌 */}
-        <div className="animate-clash-fall w-[186px] sm:w-[216px]">
-          <div className="aspect-[150/176] drop-shadow-[0_26px_56px_oklch(0_0_0/0.85)]">
+      {/* ── 上半：他的牌落在正中 ── */}
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto px-4 pt-5 pb-1">
+        <p className="text-[9.5px] tracking-[0.36em] text-rust/75">他 出 手</p>
+
+        <div
+          className={cn(
+            'h-[min(196px,30vh)] shrink-0',
+            foe.result === 'hit' && 'animate-hit-shake',
+          )}
+        >
+          <div className="aspect-[150/176] h-full animate-clash-fall drop-shadow-[0_26px_56px_oklch(0_0_0/0.85)]">
             <FoeCardFace step={foe.step} />
           </div>
         </div>
 
-        {/* 结果 */}
-        <div className="relative flex min-h-[58px] w-full items-center justify-center">
+        <div className="relative flex min-h-[44px] w-full shrink-0 items-center justify-center">
           {foe.result === 'hit' ? (
-            <span className="animate-damage-pop font-display text-[40px] leading-none whitespace-nowrap text-[oklch(0.86_0.16_48)] [text-shadow:0_2px_20px_oklch(0.1_0_0/0.9)]">
+            <span className="animate-damage-pop font-display text-[34px] leading-none whitespace-nowrap text-[oklch(0.86_0.16_48)] [text-shadow:0_2px_20px_oklch(0.1_0_0/0.9)]">
               −{foe.step.damage} 气力
             </span>
           ) : foe.result === 'dodged' ? (
-            <span className="animate-slip-stamp flex items-center gap-2 rounded-[2px] border border-spirit/70 bg-[oklch(0.2_0.05_244/0.92)] px-3 py-1.5 font-display text-[15px] tracking-[0.16em] text-spirit">
+            <span className="animate-slip-stamp flex items-center gap-2 rounded-[2px] border border-spirit/70 bg-[oklch(0.2_0.05_244/0.92)] px-3 py-1.5 font-display text-[14px] tracking-[0.16em] text-spirit">
               以「{foe.dodgeName ?? '避锋'}」挡下了
             </span>
           ) : foe.result === 'heal' ? (
-            <span className="animate-damage-pop font-display text-[26px] leading-none whitespace-nowrap text-gold">
+            <span className="animate-damage-pop font-display text-[22px] leading-none whitespace-nowrap text-gold">
               他缓了一口气
             </span>
-          ) : null}
+          ) : (
+            <span className="text-[10px] tracking-[0.22em] text-paper/40">
+              这一手冲着你的{foe.step.weak ? '软处' : '正面'}来
+            </span>
+          )}
         </div>
+      </div>
 
-        {/* 你手里的避牌，一张一张摆出来 —— 点哪张，就用哪张挡 */}
-        {waiting && (
-          <div className="animate-rise flex flex-col items-center gap-2">
-            <div className="flex items-end justify-center gap-2">
-              {dodges.map((card) => {
-                const ok = card.cost <= duel.energy
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    disabled={!ok}
-                    onClick={() => {
-                      playSound('confirm', sound)
-                      onDodge(card)
-                    }}
-                    aria-label={`用${card.name}挡这一手，消耗 ${card.cost} 心力`}
-                    className={cn(
-                      'group relative aspect-[150/176] w-[96px] shrink-0 rounded-[3px] text-left transition-all duration-200 ease-out sm:w-[116px]',
-                      ok
-                        ? 'shadow-[0_0_0_2px_oklch(0.72_0.1_240/0.75)] hover:-translate-y-2 hover:shadow-[0_0_0_2px_oklch(0.76_0.11_238/0.95),0_0_28px_-2px_oklch(0.66_0.12_238/0.8)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spirit'
-                        : 'cursor-not-allowed',
-                    )}
-                  >
-                    <CardFace card={card} dimmed={!ok} />
-                    {!ok && (
-                      <span className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 bg-[oklch(0.12_0.01_44/0.88)] py-1 text-center text-[9px] tracking-[0.1em] text-[oklch(0.8_0.1_45)]">
-                        缺 {card.cost - duel.energy} 点心
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-              {dodges.length > 0 && <span className="pb-9 text-[10px] tracking-[0.2em] text-paper/25">或</span>}
-              <TakeCard damage={foe.step.damage} onTake={onTake} />
+      {/* ── 下半：你这一手牌摊开，选一张挡，或者受着 ── */}
+      {waiting && (
+        <div className="animate-rise relative shrink-0 border-t border-paper/12 bg-[oklch(0.115_0.012_44/0.97)] px-2.5 pt-2 pb-3.5 sm:px-6">
+          <div className="mx-auto w-full max-w-4xl">
+            <div className="mb-1 flex items-baseline gap-2">
+              <span className="text-[9px] tracking-[0.3em] text-paper/45">你 的 牌</span>
+              <span
+                className="flex items-baseline gap-0.5 font-display text-[11px] tabular-nums text-spirit"
+                aria-label={`心力 ${duel.energy} / ${duel.maxEnergy}`}
+              >
+                {duel.energy}
+                <span className="text-[9px] text-spirit/45">/{duel.maxEnergy} 心力</span>
+              </span>
+              <span className="ml-auto text-[9.5px] tracking-[0.12em] text-paper/35">
+                {blocked > 0 ? '点一张避牌挡下' : '手里没有能用的避牌 —— 受着'}
+              </span>
             </div>
 
-            <p className="text-center text-[10.5px] tracking-[0.14em] text-paper/45">
-              {dodges.length === 0
-                ? '手里没有避牌 —— 这一下只能受着'
-                : affordable.length === 0
-                  ? '心力不够 —— 手里有避牌也躲不开'
-                  : `点一张避牌挡下 · 心力 ${duel.energy} / ${duel.maxEnergy}`}
-            </p>
+            <ul aria-label="应对他的这一手" className="-mx-1 flex items-end gap-1.5 overflow-x-auto px-1 pb-1">
+              {duel.hand.map((card) => {
+                const isDodge = card.kind === 'dodge'
+                const poor = isDodge && card.cost > duel.energy
+                const ok = isDodge && !poor
+                return (
+                  <li key={card.id} className="shrink-0">
+                    <button
+                      type="button"
+                      disabled={!ok}
+                      onClick={() => {
+                        playSound('confirm', sound)
+                        onDodge(card)
+                      }}
+                      aria-label={
+                        ok
+                          ? `用${card.name}挡这一手，消耗 ${card.cost} 心力`
+                          : isDodge
+                            ? `${card.name}，心力不够，需 ${card.cost} 点`
+                            : `${card.name}，不能用来挡`
+                      }
+                      className={cn(
+                        'group relative block w-[clamp(66px,13vh,92px)] shrink-0 rounded-[3px] text-left transition-all duration-200 ease-out',
+                        ok
+                          ? 'shadow-[0_0_0_2px_oklch(0.72_0.1_240/0.6)] hover:-translate-y-1.5 hover:z-10 hover:shadow-[0_0_0_2px_oklch(0.78_0.11_238/0.95),0_0_26px_-2px_oklch(0.66_0.12_238/0.85)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spirit'
+                          : 'cursor-not-allowed',
+                      )}
+                    >
+                      <div className="aspect-[150/176]">
+                        <CardFace card={card} dimmed={!ok} />
+                      </div>
+                      {!ok && (
+                        <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-[oklch(0.11_0.01_44/0.9)] py-[3px] text-center text-[8.5px] tracking-[0.08em] text-paper/55">
+                          {poor ? `缺 ${card.cost - duel.energy} 心` : '挡不了'}
+                        </span>
+                      )}
+                      {ok && (
+                        <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[1px] border border-spirit/70 bg-[oklch(0.22_0.05_244/0.96)] px-1.5 py-px font-display text-[8.5px] leading-[13px] tracking-[0.16em] text-spirit">
+                          可 挡
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+              <li className="shrink-0 pt-2">
+                <TakeCard damage={foe.step.damage} onTake={onTake} />
+              </li>
+            </ul>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }
-
 /* ───────────── 开战说明 ───────────── */
 
 const RULES: { title: string; body: string }[] = [
@@ -1278,8 +1290,12 @@ const RULES: { title: string; body: string }[] = [
     body: '每回合 4 点，出牌与闪避共用；用完只能结束回合，下回合才回满。',
   },
   {
+    title: '手牌',
+    body: '打不完的牌留着不弃，每回合再补 4 张，手上最多 8 张。',
+  },
+  {
     title: '交手',
-    body: '他还能闪就白打一张，闪完才真掉气力；他出手时用心力挡下。',
+    body: '他手里有没有避牌，看不出；他这一手打哪几路，也等牌翻过来才知道。',
   },
   {
     title: '胜负',
@@ -1345,12 +1361,14 @@ function DuelGuide({
                 <p className="mt-1.5 text-[13px] leading-[1.7] text-ink/80">{rule.body}</p>
               </li>
             ))}
-            <li className="rounded-[1px] border border-rust/25 bg-rust/[0.05] px-3.5 py-2.5">
+            <li className="rounded-[1px] border border-rust/25 bg-rust/[0.05] px-3.5 py-2.5 sm:col-span-2">
               <p className="flex items-center gap-2 font-display text-[14px] tracking-[0.14em] text-rust">
                 <Shield className="size-3.5 shrink-0" aria-hidden="true" />
                 弱点 · {RESOURCE_LABEL[opponent.weak]}
               </p>
-              <p className="mt-1.5 text-[13px] leading-[1.7] text-ink/80">这一路他守得最薄，打这里不减伤。</p>
+              <p className="mt-1.5 text-[13px] leading-[1.7] text-ink/80">
+                这一路他守得最薄 —— 同一张牌打这里，落下去最疼。
+              </p>
             </li>
           </ul>
 
@@ -1403,6 +1421,7 @@ function DuelFinale({
 }) {
   const won = duel.phase === 'won'
   const lost = duel.phase === 'lost'
+  const face = portraitOf(opponent)
   /* 史实不再挤在这一页 —— 点「落笔收卷」才翻到那一册里去 */
   const [stage, setStage] = useState<'summary' | 'history'>('summary')
   /** 过场可能已经走完但父层没交棒（存档写失败之类），层还在、人看不见。
@@ -1453,12 +1472,12 @@ function DuelFinale({
 
           <section className="flex flex-1 flex-col items-center justify-center py-3">
             <div className="animate-duelist-emerge relative flex h-[28vh] max-h-[252px] min-h-[118px] items-stretch justify-center">
-              {opponent.portrait ? (
+              {face ? (
                 <div className="relative h-full w-[212px] shadow-[0_26px_64px_-26px_oklch(0_0_0/0.95)] sm:w-[248px]">
                   <div className="relative h-full w-full bg-[oklch(0.86_0.028_74)] p-[5px]">
                     <div className="relative h-full w-full overflow-hidden bg-ink">
                       <Image
-                        src={opponent.portrait}
+                        src={face}
                         alt=""
                         fill
                         priority
@@ -1500,7 +1519,7 @@ function DuelFinale({
               className="animate-ending-rise mt-1 text-[9.5px] tracking-[0.3em] text-paper/40"
               style={{ animationDelay: '520ms' }}
             >
-              {opponent.portrait ? (
+              {face ? (
                 <>
                   {opponent.name}
                   <span aria-hidden="true" className="mx-1.5 text-paper/20">
@@ -1694,14 +1713,14 @@ const TUTORIAL_STEPS = [
     no: '二',
     tour: 'hand',
     title: '打他一张牌',
-    body: '点一张攻击牌，它会飞到画面正中。他若还有闪避，这一手就白打；闪避用尽，才是实打实的伤。他气力到溃败线，就退了。',
+    body: '点一张攻击牌，它会飞到画面正中。他手里有没有避牌，看不出来 —— 可能白打，也可能实打实落下去。压到溃败线，他就退了。',
     hint: '打出一张攻击牌',
   },
   {
     no: '三',
     tour: 'end-turn',
     title: '留一点心力，再结束回合',
-    body: '你按「结束回合」，他才出牌 —— 出什么，事先看不到。那时手里那张避牌，就是你的第二条命。',
+    body: '你按「结束回合」，他才翻牌 —— 打哪几路事先看不到。手里留一张避牌，就是你的第二条命；打不完的牌会留着。',
     hint: '点高亮的那枚按钮',
   },
 ] as const

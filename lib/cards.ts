@@ -653,7 +653,7 @@ export const basicDeck = (): PlayCard[] =>
   BASIC_CARD_IDS.flatMap((id) => {
     const card = cardById(id)
     if (!card) return []
-    return [0, 1].map((copy) => ({ ...card, id: `${id}~${copy}`, baseId: id }))
+    return [0, 1, 2].map((copy) => ({ ...card, id: `${id}~${copy}`, baseId: id }))
   })
 
 /** 走剧情就能拿到的老一套 —— 现在只留基础牌，其余一律要解锁 */
@@ -662,7 +662,8 @@ export const starterCardIds = [...BASIC_CARD_IDS]
 export const cardsOfCharacter = (characterId: string) =>
   playCards.filter((c) => !c.characterId || c.characterId === characterId)
 
-/** 牌组 = 基础牌两份 + 已解锁的牌。解锁的牌最多带八张，牌堆不至于被稀释。
+/** 牌组 = 基础牌各三份（十五张）+ 已解锁的牌（最多八张）。
+ *  手牌是留着的、每回合补四张，牌堆太薄就会两回合摸空，所以基础牌给三份。
  *  专属牌只归本人物；通用牌按朝代放行。 */
 export function deckFor(characterId: string, collection: string[], dynastyId = 'tang') {
   const owned = new Set(collection)

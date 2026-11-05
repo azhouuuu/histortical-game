@@ -6,6 +6,7 @@ import { Shield, X } from 'lucide-react'
 import { CARD_DOMAINS, guardOf, intentHit, type DuelState, type Opponent } from '@/lib/duel'
 import { RESOURCE_LABEL } from '@/lib/paths'
 import { cn } from '@/lib/utils'
+import { portraitOf } from '@/lib/opponents'
 import { InkFace } from './ink-face'
 import { intentIcon, signatureOf } from './intent-icon'
 
@@ -78,9 +79,9 @@ export function OpponentDossier({
         <div className="flex flex-col gap-4 p-4 sm:flex-row sm:gap-5 sm:p-5">
           {/* 画像：他长什么样 */}
           <div className="relative h-[150px] w-full shrink-0 overflow-hidden rounded-[2px] border border-rust/25 bg-ink sm:h-[210px] sm:w-[168px]">
-            {opponent.portrait ? (
+            {portraitOf(opponent) ? (
               <Image
-                src={opponent.portrait}
+                src={portraitOf(opponent) as string}
                 alt=""
                 fill
                 sizes="(max-width: 640px) 90vw, 168px"

@@ -102,6 +102,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'difan',
     name: '疾',
     title: '贞观二十二年 · 风疾',
+    shadow: true,
     brief: '它不与你争辩，只一天收走一点。你写字的手，比去年慢了一息。',
     hp: 44,
     breakAt: 13,
@@ -123,6 +124,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'guitang',
     name: '旧账',
     title: '山东 · 三易其主',
+    shadow: true,
     brief: '替李密写过信，替建德出过策，如今又来归唐。这一页翻不过去。',
     hp: 42,
     breakAt: 12,
@@ -160,6 +162,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'shijian',
     name: '倦勤',
     title: '心之怠 · 贞观十三年',
+    shadow: true,
     brief: '天下已治，天子开始听不进话了。你要写的是这件事。',
     hp: 42,
     breakAt: 12,
@@ -218,6 +221,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'gongcheng',
     name: '谗',
     title: '台谏之疑 · 贞观十七年',
+    shadow: true,
     brief: '你灭了突厥，如今有人开始问：他为什么这么能打。',
     hp: 43,
     breakAt: 12,
@@ -238,6 +242,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'hanlin',
     name: '高力士',
     title: '骠骑大将军 · 内侍省',
+    portrait: '/images/npcs/gaolishi.jpg',
     brief: '天子身边的人。他要维护的是「谁能接近天子」这条规矩。',
     hp: 42,
     breakAt: 12,
@@ -256,6 +261,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'yongwang',
     name: '高适',
     title: '淮南节度使 · 讨逆主帅',
+    portrait: '/images/npcs/gaoshi.jpg',
     brief: '你的旧友。他奉诏讨永王，而你正在永王的幕中。',
     hp: 50,
     breakAt: 15,
@@ -274,6 +280,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'yelang',
     name: '夜郎道',
     title: '流放 · 乾元二年',
+    shadow: true,
     brief: '不是谁要杀你，是这条路太长：病、穷、和一个回不去的地方。',
     hp: 40,
     breakAt: 11,
@@ -293,6 +300,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'changan',
     name: '李林甫',
     title: '中书令 · 天宝六载',
+    portrait: '/images/npcs/lilinpu.jpg',
     brief: '他把天下士子的路修成了一条死巷，然后在巷口贴「野无遗贤」。',
     hp: 46,
     breakAt: 13,
@@ -311,6 +319,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'chunwang',
     name: '安禄山',
     title: '范阳节度使 · 大燕皇帝',
+    portrait: '/images/npcs/anlushan.jpg',
     brief: '他已占了长安。城里的读书人，他一个一个地授官。',
     hp: 52,
     breakAt: 15,
@@ -329,6 +338,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'caotang',
     name: '秋风',
     title: '茅屋 · 上元二年',
+    shadow: true,
     brief: '它卷走三重茅，也卷走你替自己找的所有借口。',
     hp: 40,
     breakAt: 11,
@@ -351,6 +361,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'qinfang',
     name: '房玄龄之疑',
     title: '隰城尉 · 闭门不纳',
+    portrait: '/images/npcs/fangxuanling.jpg',
     brief: '他把门闩上了。隔着一道门，他说自己是隋家的官。',
     hp: 34,
     breakAt: 10,
@@ -369,6 +380,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'qindu',
     name: '杜如晦之疑',
     title: '兵曹参军 · 推位不居',
+    portrait: '/images/npcs/duruyi.jpg',
     brief: '他不肯与房玄龄并列。不是清高，是怕自己成了摆设。',
     hp: 36,
     breakAt: 10,
@@ -387,6 +399,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'qinyuchi',
     name: '尉迟敬德之疑',
     title: '降将 · 按刀不拜',
+    portrait: '/images/npcs/yuchijingde.jpg',
     brief: '他站在阶下，手没离开刀柄。降是形势，服不服是另一件事。',
     hp: 40,
     breakAt: 12,
@@ -405,6 +418,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'qinwei',
     name: '魏征之疑',
     title: '旧东宫 · 待罪',
+    portrait: '/images/characters/weizheng.jpg',
     brief: '满朝都在等他死。他却在等一句问话。',
     hp: 40,
     breakAt: 12,
@@ -423,6 +437,7 @@ export const opponents: Record<string, Opponent> = {
     id: 'qinli',
     name: '李靖之疑',
     title: '行军总管 · 求退',
+    portrait: '/images/characters/lijing.jpg',
     brief: '他把兵符摆在案上，人却不肯入幕。',
     hp: 38,
     breakAt: 11,
@@ -479,5 +494,26 @@ export const fallbackOpponent: Opponent = {
   yieldLine: '这一阵，你赢了。',
 }
 
-/** 难度 → 回合上限。难的对局给足四回合，入门的压到三回合 */
-export const turnsOf = (difficulty: 1 | 2 | 3) => (difficulty === 1 ? 3 : 4)
+/** 难度 → 回合上限。
+ *  他的招藏起来之后，前一两回合本来就得用来试探，四回合不够把牌试穿，
+ *  所以入门的给四回合、其余的给五回合。 */
+export const turnsOf = (difficulty: 1 | 2 | 3) => (difficulty === 1 ? 4 : 5)
+
+/* ── 没有画像的对手 ──
+   多数对手都有一张脸。剩下几位是小人物 —— 太原副留守的两个耳目、南方的
+   降帝、一个避嫌的妻兄 —— 史书里没有他们的画像，牌桌上却不能让位子空着。
+   所以各给一张「替身」：一个校尉、一个枭雄、一个紫袍宰辅。
+   心魔型的对手（疾、旧账、倦勤、馋、秋风、夜郎道）不给替身 ——
+   它们本来就不该有脸，一张墨团比一张假脸诚实。 */
+const STAND_INS: Record<string, string> = {
+  qibing: '/images/npcs/standin-xiaowei.jpg',
+  pingxiao: '/images/npcs/standin-xiaoxiong.jpg',
+  qinzhang: '/images/npcs/standin-zaifu.jpg',
+}
+
+/** 牌桌上该给他画哪张脸。null = 用墨团与名号（心魔） */
+export function portraitOf(opponent: Opponent): string | null {
+  if (opponent.portrait) return opponent.portrait
+  if (opponent.shadow) return null
+  return STAND_INS[opponent.id] ?? '/images/npcs/standin-xiaowei.jpg'
+}
