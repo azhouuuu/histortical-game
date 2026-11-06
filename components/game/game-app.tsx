@@ -740,14 +740,13 @@ export function GameApp() {
                 : '下一幕'
           }
           faculties={resources}
-          deck={deck}
           after={`${actOrdinal[recruit.act]} · ${character.acts?.[recruit.act - 1] ?? ''} · ${character.events[recruit.from ?? 0]?.year ?? ''}`}
           sound={sound}
           onDone={(fac, joined) => {
             const to = recruit.next.index
             const nextAge = character.events[to].age ?? 30
             /* 六维在过幕那一刻已经按年岁校准过了，这里只叠幕府助益 ——
-               招揽对局里被打掉的那点，算这一场「登门」的代价 */
+               求贤那一关不再扣六维：输的代价是这个人，不是你的身子 */
             const nextFac = { ...fac }
             for (const r of joined) {
               if (!r.effect) continue
