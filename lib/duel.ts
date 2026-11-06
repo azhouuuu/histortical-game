@@ -1,5 +1,6 @@
 import type { CardDomain, PlayCard } from './cards'
 import type { FacultyState, ResourceKey } from './game-data'
+import { BREAK_BOON, DUAN_CHARGES, STRIKE_BOON } from './retainer-boon'
 
 /* ── 对局 ──
    一条人物线上的每一则事件，都是一场和某个具体历史人物的对决。
@@ -239,6 +240,12 @@ export type DuelState = {
   discard: PlayCard[]
   /** 本回合已打出的牌 */
   played: PlayCard[]
+  /** 幕府带来的助益（retainer id）。空数组＝独自应战 */
+  boons: string[]
+  /** 每局只有一次的助益用掉没有（尉迟敬德） */
+  boonSpent: string[]
+  /** 每回合只有一次的助益本回合用掉没有（杜如晦、李靖）—— 换回合时清空 */
+  boonTurnUsed: string[]
   phase: DuelPhase
   /** 教学局：手牌三张、每回合只亮一条意图 */
   tutorial?: boolean
@@ -306,6 +313,8 @@ function drawCards(state: DuelState, count: number): DuelState {
   let draw = [...state.draw]
   let discard = [...state.discard]
   const hand = [...state.hand]
+  /* 房谋：他替你理文案，每回合多补一张 —— 补的是「选择」，不是伤害 */
+  const want = count + (state.boons.includes('fangxuanling') ? 1 : 0)
   const take = (): PlayCard | null => {
     if (draw.length === 0) {
       if (discard.length === 0) return null
@@ -315,8 +324,8 @@ function drawCards(state: DuelState, count: number): DuelState {
     return draw.pop() ?? null
   }
   const room = Math.max(0, HAND_MAX - hand.length)
-  const want = Math.min(count, room)
-  for (let i = 0; i < want; i += 1) {
+  const target = Math.min(want, room)
+  for (let i = 0; i < target; i += 1) {
     const card = take()
     if (!card) break
     hand.push(card)
@@ -342,9 +351,11 @@ export function startDuel(
     tutorial?: boolean
     /** 这一局给几回合 */
     turns?: number
+    /** 幕府里跟着来的人（retainer id）。空着就是独自应战 */
+    boons?: string[]
   } = {},
 ): DuelState {
-  const { vigor = DEFAULT_VIGOR, stats, tutorial = false, turns = DUEL_TURNS } = opts
+  const { vigor = DEFAULT_VIGOR, stats, tutorial = false, turns = DUEL_TURNS, boons = [] } = opts
   const pile = shuffle(deck)
   const baseFaculties: FacultyState =
     stats ?? ({ zhi: 60, zheng: 60, wu: 60, tong: 60, mei: 60, yi: 60 } as FacultyState)
@@ -358,7 +369,7 @@ export function startDuel(
     hp: maxHp,
     maxHp,
     /* 教学局的溃败线抬四分：第一局不该让人卡在「差一点」上 */
-    breakAt: tutorial ? opponent.breakAt + 4 : opponent.breakAt,
+    breakAt: (tutorial ? opponent.breakAt + 4 : opponent.breakAt) + (boons.includes('weizheng') ? BREAK_BOON : 0),
     vigor,
     maxVigor: vigor,
     energy: ENERGY_PER_TURN,
@@ -375,10 +386,14 @@ export function startDuel(
     draw: pile,
     discard: [],
     played: [],
+    boons,
+    boonSpent: [],
+    boonTurnUsed: [],
     phase: 'play',
     tutorial,
   }
-  const dealt = drawCards(base, tutorial ? TUTORIAL_HAND : HAND_SIZE)
+  /* 长孙无忌 · 定策：入席之前桌上已经多摆了两张 */
+  const dealt = drawCards(base, (tutorial ? TUTORIAL_HAND : HAND_SIZE) + (boons.includes('zhangsun') ? 1 : 0))
   return { ...dealt, hand: dealt.hand }
 }
 
@@ -399,11 +414,25 @@ export type PlayOutcome = {
 
 export type PlayRefusal = 'phase' | 'energy' | 'reaction' | 'exhausted'
 
+/**
+ * 这一张现在要花几点心力。
+ * 杜如晦在幕府时，每回合第一张少花一心 —— 牌桌上显示的心力数、
+ * 「够不够」的判断、真正扣掉的心力，三处必须走同一个函数，
+ * 否则会出现「牌亮着，点下去却说心力不足」。
+ */
+export function costOf(state: DuelState, card: PlayCard): number {
+  if (card.rule === 'allIn') return state.energy
+  const left = DUAN_CHARGES - state.boonSpent.filter((s) => s === 'duruyi').length
+  const cheap =
+    state.boons.includes('duruyi') && left > 0 && !state.boonTurnUsed.includes('duruyi')
+  return Math.max(0, card.cost - (cheap ? 1 : 0))
+}
+
 /** 这张牌现在能不能打 —— 牌桌上的禁用态与提示都看这一个判断 */
 export function canPlay(state: DuelState, card: PlayCard): PlayRefusal | null {
   if (state.phase !== 'play') return 'phase'
   if (card.kind === 'dodge') return 'reaction'
-  const spend = card.rule === 'allIn' ? state.energy : card.cost
+  const spend = costOf(state, card)
   if (card.rule === 'allIn' && state.energy <= 0) return 'exhausted'
   if (state.energy < spend) return 'energy'
   if (!state.hand.some((c) => c.id === card.id)) return 'phase'
@@ -420,7 +449,20 @@ export function playCard(
 ): { state: DuelState; outcome: PlayOutcome } | null {
   if (canPlay(state, card)) return null
 
-  const spend = card.rule === 'allIn' ? state.energy : card.cost
+  const spend = costOf(state, card)
+  /* 每回合一次的助益，用掉就记账 —— 换回合时这张纸一起撕掉；
+     杜断另有一本总账（每局只有两次），记在 boonSpent 里 */
+  const boonTurnUsed = [...state.boonTurnUsed]
+  let boonSpent = [...state.boonSpent]
+  if (
+    state.boons.includes('duruyi') &&
+    !boonTurnUsed.includes('duruyi') &&
+    boonSpent.filter((x) => x === 'duruyi').length < DUAN_CHARGES
+  ) {
+    boonTurnUsed.push('duruyi')
+    boonSpent.push('duruyi')
+  }
+
   const healed =
     card.kind === 'heal' || card.rule === 'recover'
       ? Math.min(card.heal ?? 0, state.maxVigor - state.vigor)
@@ -440,6 +482,11 @@ export function playCard(
       if (card.rule === 'lastStand') {
         const low = Math.max(0, state.maxVigor - state.vigor)
         damage += Math.floor(low / 6) * 3
+      }
+      /* 李靖 · 雪夜：每局只有一次 —— 挑的是时机，不是力气 */
+      if (damage > 0 && state.boons.includes('lijing') && !boonSpent.includes('lijing')) {
+        damage += STRIKE_BOON
+        boonSpent.push('lijing')
       }
     }
     /* 先声：他剩下的闪避一并作废 —— 这一手之后，那张重牌才落得下去 */
@@ -462,6 +509,8 @@ export function playCard(
     discard: [...state.discard, card],
     played: [...state.played, card],
     energy: state.energy - spend,
+    boonTurnUsed,
+    boonSpent,
     phase: hp <= state.breakAt ? 'won' : state.phase,
   }
 
@@ -578,12 +627,20 @@ export function resolveFoeStep(
     next = { ...next, hp: Math.min(state.maxHp, state.hp + step.heal) }
     event = { type: 'heal', intent: step.intent, index: step.index, amount: step.heal }
   } else {
-    next = { ...next, vigor: Math.max(0, state.vigor - step.damage) }
+    /* 尉迟敬德 · 夺槊：每局第一次硬吃，伤害减半 —— 减的是失误的代价，
+       不是赢的概率，所以只给一次、只给第一下 */
+    let taken = step.damage
+    let boonSpent = [...state.boonSpent]
+    if (taken > 0 && state.boons.includes('yuchigong') && !boonSpent.includes('yuchigong')) {
+      taken = Math.max(1, Math.round(taken / 2))
+      boonSpent = [...boonSpent, 'yuchigong']
+    }
+    next = { ...next, vigor: Math.max(0, state.vigor - taken), boonSpent }
     event = {
       type: 'hit',
       intent: step.intent,
       index: step.index,
-      damage: step.damage,
+      damage: taken,
       weak: step.weak,
     }
   }
@@ -616,6 +673,8 @@ export function resolveFoeStep(
     answered: [],
     played: [],
     pending: [],
+    /* 每回合只有一次的幕府助益，跟着回合一起翻篇 */
+    boonTurnUsed: [],
   }
   return { state: drawCards(fresh, DRAW_PER_TURN), event, advanced: true }
 }
@@ -646,6 +705,8 @@ export function closeEmptyFoeTurn(state: DuelState, left: number): DuelState {
     answered: [],
     played: [],
     pending: [],
+    /* 每回合只有一次的幕府助益，跟着回合一起翻篇 */
+    boonTurnUsed: [],
   }
   return drawCards(fresh, DRAW_PER_TURN)
 }

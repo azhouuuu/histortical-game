@@ -31,6 +31,7 @@ import {
 } from '@/lib/duel'
 import type { PlayCard } from '@/lib/cards'
 import { playSound } from '@/lib/audio'
+import { boons } from '@/lib/retainer-boon'
 import { OpponentDossier } from './opponent-dossier'
 import { CardFace } from './card-face'
 import { FoeCardFace } from './foe-card-face'
@@ -299,6 +300,17 @@ export function RecruitScreen({
                     <p className="mt-2 text-[11.5px] leading-[1.7] text-paper/40">
                       入幕：{retainer.boon}
                     </p>
+                    {boons[retainer.id] && (
+                      <p
+                        className="mt-1 flex items-baseline gap-1.5 text-[11.5px] leading-[1.7] text-gold/70"
+                        title={boons[retainer.id].detail}
+                      >
+                        <span className="shrink-0 rounded-[1px] border border-gold/35 px-1 font-serif text-[10px] leading-[15px] tracking-[0.1em]">
+                          {boons[retainer.id].name}
+                        </span>
+                        <span className="text-paper/50">{boons[retainer.id].short}</span>
+                      </p>
+                    )}
 
                     <div className="mt-2.5 flex-1" />
 
@@ -347,8 +359,14 @@ export function RecruitScreen({
 
         {/* 收尾 */}
         <footer className="mt-4 flex shrink-0 items-center justify-between gap-3 border-t border-paper/10 pt-3">
-          <p className="text-[11px] text-paper/40">
-            {open.length > 0 ? (
+          <p className="text-[11px] leading-[1.7] text-paper/40">
+            {joined.length === 0 ? (
+              <>
+                <span className="text-rust/75">空手过幕：</span>
+                下一幕打起来，没有人替你补牌、省心力、抬溃败线 ——
+                史书照旧写，只是牌桌上你只有自己。
+              </>
+            ) : open.length > 0 ? (
               <>
                 门外还站着 <span className="text-paper/70">{open.length}</span> 人 —— 也可以不见。
               </>

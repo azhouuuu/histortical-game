@@ -32,6 +32,7 @@ import {
   initialSaves,
   primaryDynasty,
   resourcesMeta,
+  retainers as retainerPool,
   retainersOf,
   type Act,
   type Character,
@@ -516,6 +517,8 @@ export function GameApp() {
                   resources,
                   completed: completed[character.id] ?? [],
                   picks: picks[character.id] ?? [],
+                  /* 幕僚现在会在牌桌上生效 —— 不写进存档，读档就白招了 */
+                  retainers: retainers.map((r) => r.id),
                 },
               }
             : slot,
@@ -550,6 +553,11 @@ export function GameApp() {
     setDefeat(null)
     setCompleted((prev) => ({ ...prev, [target.id]: snapshot.completed }))
     setPicks((prev) => ({ ...prev, [target.id]: snapshot.picks }))
+    setRetainers(
+      (snapshot.retainers ?? [])
+        .map((id) => retainerPool.find((r) => r.id === id))
+        .filter((r): r is Retainer => Boolean(r)),
+    )
     /* 读档直接回到那一则的案前，中间不插目录页 */
     setIntroFor(null)
     setView('game')
@@ -638,6 +646,7 @@ export function GameApp() {
           eventIndex={introFor}
           total={character.events.length}
           sound={sound}
+          retainers={retainers}
           onDone={() => {
             setIntroFor(null)
             setView('game')
@@ -749,7 +758,12 @@ export function GameApp() {
             }
             setResources(nextFac)
             setEntryResources(nextFac)
-            setRetainers(joined)
+            /* 幕府是累加的：第二幕招来的人不能把第一幕的人挤掉 ——
+               原来这里直接 set 成本幕的人，房玄龄会在玄武门之前消失 */
+            setRetainers((prev) => {
+              const seen = new Set(prev.map((r) => r.id))
+              return [...prev, ...joined.filter((r) => !seen.has(r.id))]
+            })
             setRecruit(null)
             setEventIndex(to)
             setIntroFor(to)
@@ -791,6 +805,7 @@ export function GameApp() {
           onSettings={() => setSettingsOpen(true)}
           onCodex={() => setCodexOpen(true)}
           onSheet={() => setSheetOpen(true)}
+          retainers={retainers}
         />
       )}
 

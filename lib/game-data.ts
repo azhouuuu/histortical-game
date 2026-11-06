@@ -1798,6 +1798,8 @@ export type SaveSnapshot = {
   resources: ResourceState
   completed: number[]
   picks: boolean[]
+  /** 幕府名册（retainer id）。幕僚现在会在牌桌上生效，读档不能把这一页丢掉 */
+  retainers?: string[]
 }
 
 export type SaveSlot = {

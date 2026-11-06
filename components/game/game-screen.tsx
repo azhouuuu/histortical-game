@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, Heart, Shield, Sparkles, Zap } from 'lucide-react'
+import { ChevronRight, Heart, Shield, Sparkles, Users, Zap } from 'lucide-react'
 import { GameHud } from './game-hud'
 import { InkFace } from './ink-face'
 import { OpponentDossier } from './opponent-dossier'
@@ -22,6 +22,7 @@ import {
   type ResourceKey,
   type ResourceState,
   type FacultyState,
+  type Retainer,
 } from '@/lib/game-data'
 import {
   beginFoeTurn,
@@ -43,6 +44,7 @@ import {
 } from '@/lib/duel'
 import { portraitOf, turnsOf } from '@/lib/opponents'
 import { composeEcho, type Beat } from '@/lib/narrative'
+import { boons } from '@/lib/retainer-boon'
 import { RESOURCE_LABEL } from '@/lib/paths'
 import { cn } from '@/lib/utils'
 
@@ -98,6 +100,8 @@ type GameScreenProps = {
   onCodex: () => void
   /** 打开人物志 —— 六维、身外之物、名臣这些账，从牌桌上撤下来，各归各家 */
   onSheet: () => void
+  /** 这一幕跟着你来的幕僚。空着就是独自应战 —— 牌桌与阵前令都要说清楚 */
+  retainers?: Retainer[]
 }
 
 /** 正中那一撞：你打出去的那张牌，飞起来、落下、或者被闪开 */
@@ -130,6 +134,7 @@ export function GameScreen({
   onSettings,
   onCodex,
   onSheet,
+  retainers = [],
 }: GameScreenProps) {
   /* 教学局多给一回合：第一局的目标是让人把三个动作做完 */
   const turns = turnsOf(event.difficulty) + (tutorial ? 1 : 0)
@@ -144,8 +149,10 @@ export function GameScreen({
     mei: 60,
     yi: 60,
   }
+  /* 幕府带来的牌桌助益 —— 招贤若不落到这里，那条线就只是加几个六维 */
+  const boonIds = retainers.map((r) => r.id)
   const [duel, setDuel] = useState<DuelState>(() =>
-    startDuel(opponent, deck, { vigor, stats, tutorial, turns }),
+    startDuel(opponent, deck, { vigor, stats, tutorial, turns, boons: boonIds }),
   )
   const [phase, setPhase] = useState<'play' | 'result'>('play')
   /** 开战说明：第一则自动弹一次，之后从右上角的问号再打开 */
@@ -560,7 +567,14 @@ export function GameScreen({
         />
       )}
 
-      {guide && <DuelGuide opponent={opponent} turns={turns} onClose={() => setGuide(false)} />}
+      {guide && (
+        <DuelGuide
+          opponent={opponent}
+          turns={turns}
+          retainers={retainers}
+          onClose={() => setGuide(false)}
+        />
+      )}
 
       {dossier && (
         <OpponentDossier opponent={opponent} duel={duel} onClose={() => setDossier(false)} />
@@ -1306,10 +1320,12 @@ const RULES: { title: string; body: string }[] = [
 function DuelGuide({
   opponent,
   turns,
+  retainers,
   onClose,
 }: {
   opponent: Opponent
   turns: number
+  retainers: Retainer[]
   onClose: () => void
 }) {
   useEffect(() => {
@@ -1371,6 +1387,35 @@ function DuelGuide({
               </p>
             </li>
           </ul>
+
+          {/* 幕府：这一局谁跟着来。空着也要说出来 —— 招贤不该是装饰 */}
+          <div className="mt-3 rounded-[1px] border border-ink/12 bg-ink/[0.03] px-3.5 py-2.5">
+            <p className="flex items-center gap-2 font-display text-[13.5px] tracking-[0.14em] text-ink/90">
+              <Users className="size-3.5 shrink-0 text-ink/55" aria-hidden="true" />
+              幕 府
+              <span className="text-ink/40">
+                {retainers.length ? `· ${retainers.length} 人在侧` : '· 无人同行'}
+              </span>
+            </p>
+            {retainers.length ? (
+              <ul className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                {retainers.map((r) => (
+                  <li key={r.id} className="text-[12.5px] leading-[1.7] text-ink/75">
+                    <span className="font-display tracking-[0.08em] text-ink">{r.name}</span>
+                    <span aria-hidden="true" className="mx-1 text-ink/25">
+                      ·
+                    </span>
+                    {boons[r.id]?.short ?? r.boon}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1.5 text-[12.5px] leading-[1.7] text-rust/80">
+                这一局没有人替你筹谋。求贤那一页若空手过，牌桌上就是这样 ——
+                少一张牌、少一点心力，也少一条更早露出来的溃败线。
+              </p>
+            )}
+          </div>
 
           <div className="mt-4 flex items-center gap-2">
             <button
@@ -1550,7 +1595,7 @@ function DuelFinale({
             >
               <span className="inline-block -rotate-[5deg]">
                 <Seal
-                  text={won ? '胜' : lost ? '失' : '未'}
+                  text={won ? '胜' : lost ? '败' : '未'}
                   className={cn(
                     'size-11 text-lg shadow-[0_0_26px_-6px_oklch(0_0_0/0.9)] sm:size-12',
                     won ? 'border-ink/40 bg-gold text-ink outline-gold/30' : 'outline-primary/25',
@@ -1574,13 +1619,12 @@ function DuelFinale({
               className="animate-ending-rise sticky bottom-0 z-20 mt-4 flex w-full flex-col items-center gap-3 bg-[linear-gradient(to_top,oklch(0.075_0.008_50)_78%,transparent)] pb-1 pt-4"
               style={{ animationDelay: `${afterLine}ms` }}
             >
-              {/* 史实搬去下一场过场了 —— 这一页只留一句「另有一册记着」 */}
-              {/* 矮屏（分屏、横屏手机）里这句可以省 —— 它只是过渡的余味，
-                  留下来会把按钮和印章挤出屏幕 */}
+              {/* 结果先落地，史书下一拍再翻 —— 这一页只说一句话：
+                  这一局成了，还是没成。 */}
               <p className="max-w-[27em] text-center text-[11.5px] leading-[2.05] tracking-[0.1em] text-paper/38 [@media(max-height:620px)]:hidden">
-                他退之后，史官提笔。
+                {won ? '这一页已经落定。往下翻，是史书上的同一页 ——' : '这一页没有落定。往下翻，看历史改成了什么样子 ——'}
                 <br />
-                这一年的事，另有一册记着。
+                {won ? '两页并排放着，看差在哪几处。' : '以及你本该拦住的，究竟是什么。'}
               </p>
 
               <div className="flex w-full flex-wrap items-center justify-center gap-2">
@@ -1605,12 +1649,16 @@ function DuelFinale({
         </div>
       </div>
 
-    {/* 史册那一页：盖在结算页之上，翻完之后才真正交棒 */}
+    {/* 收卷那一册：先写「你走的这一页」，再与史书对照 */}
     {stage === 'history' && (
       <HistoryInterlude
         key={historyKey}
         event={event}
         phase={duel.phase === 'won' ? 'won' : duel.phase === 'lost' ? 'lost' : 'drawn'}
+        foe={{ name: opponent.name, title: opponent.title }}
+        hp={duel.hp}
+        breakAt={duel.breakAt}
+        tally={tally}
         nextEventName={nextEventName}
         sound={sound}
         onDone={onContinue}

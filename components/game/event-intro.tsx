@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, FastForward, SkipForward } from 'lucide-react'
-import { actOrdinal, type Character, type GameEvent } from '@/lib/game-data'
+import { actOrdinal, type Character, type GameEvent, type Retainer } from '@/lib/game-data'
 import { introOf, npcOf, type DialogueLine } from '@/lib/dialogue'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/utils'
@@ -14,6 +14,8 @@ type EventIntroProps = {
   eventIndex: number
   total: number
   sound: { muted: boolean; volume: number }
+  /** 幕府名册：不在册的人不该在这段戏里开口 */
+  retainers?: Retainer[]
   onDone: () => void
 }
 
@@ -28,14 +30,22 @@ const CHAR_MS = 26
  * 这里用五句话把矛盾摆到案上，最后一句停在「钱 / 兵 / 人心先顾哪头」，
  * 再交给出牌 —— 牌因此有了对手。
  */
-export function EventIntro({ character, event, eventIndex, total, sound, onDone }: EventIntroProps) {
+export function EventIntro({
+  character,
+  event,
+  eventIndex,
+  total,
+  sound,
+  retainers = [],
+  onDone,
+}: EventIntroProps) {
   /* 开场白分两截：先是这一段的「前情」（prologue），再是对白。
      前情用旁白读 —— 它讲的是「你当时在哪儿、多大、手里有什么」，
      有了这三句，后面那句对白才不是凭空冒出来的。 */
   const lines = useMemo<DialogueLine[]>(() => {
     const pre = (event.prologue ?? []).map((text) => ({ who: 'narrator' as const, text }))
-    return [...pre, ...introOf(event.id)]
-  }, [event.id, event.prologue])
+    return [...pre, ...introOf(event.id, retainers.map((r) => r.id))]
+  }, [event.id, event.prologue, retainers])
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState(0)
   const [closing, setClosing] = useState(false)

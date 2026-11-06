@@ -210,8 +210,51 @@ export const intros: Record<string, DialogueLine[]> = {
 
 }
 
-export function introOf(eventId: string): DialogueLine[] {
-  return intros[eventId] ?? []
+/**
+ * 会开口的幕僚 —— 对白里的 npc id 与 retainer id 不是同一套：
+ * 尉迟敬德在对白里叫 yuchijingde，在名臣档里叫 yuchigong。
+ * 只登记这几个人：其余 npc 不是「招不招得来」的问题，是史料里的人。
+ */
+const SPEAKER_RETAINER: Record<string, string> = {
+  yuchijingde: 'yuchigong',
+  fangxuanling: 'fangxuanling',
+}
+
+/**
+ * 这一则的开场对白。
+ *
+ * 幕府里没有的人，不该在戏里开口 —— 原来无论招不招，尉迟敬德都会在
+ * 玄武门前劝你动手，房玄龄都会在贞观朝会上替分封说话，
+ * 于是「求贤」那一页就成了纯装饰。现在按名册过滤：
+ * 人不在，他的台词整段拿掉，原位补一句旁白，让玩家听见那个空位。
+ */
+export function introOf(eventId: string, roster: string[] = []): DialogueLine[] {
+  const lines = intros[eventId] ?? []
+  if (!lines.some((l) => SPEAKER_RETAINER[l.who])) return lines
+
+  const kept: DialogueLine[] = []
+  const absent: string[] = []
+  let gap = -1
+  for (const line of lines) {
+    const need = SPEAKER_RETAINER[line.who]
+    if (need && !roster.includes(need)) {
+      if (gap < 0) gap = kept.length
+      const name = npcs[line.who]?.name ?? ''
+      if (name && !absent.includes(name)) absent.push(name)
+      continue
+    }
+    kept.push(line)
+  }
+  if (absent.length === 0) return kept
+
+  /* 补一句旁白，落在原本该他开口的那个位置 —— 空位要看得见，
+     不要让人以为这一则本来就没有这个角色 */
+  const filler: DialogueLine = {
+    who: 'narrator',
+    text: `帐下没有${absent.join('、')}。这一句，没有人对你说。`,
+  }
+  const at = gap < 0 ? kept.length : gap
+  return [...kept.slice(0, at), filler, ...kept.slice(at)]
 }
 
 export function npcOf(id: string): Npc | undefined {
