@@ -13,7 +13,7 @@ __v0_jsx-dev-runtime.ts
 # Common ignores
 node_modules
 .next/
-# 静态导出产物（next build --output export）
+# 静态导出产物（npm run build 生成，本地构建后单独上传，不入库）
 out/
 .DS_Store
 # build info
