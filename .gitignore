@@ -13,6 +13,8 @@ __v0_jsx-dev-runtime.ts
 # Common ignores
 node_modules
 .next/
+# 静态导出产物（next build --output export）
+out/
 .DS_Store
 # build info
 tsconfig.tsbuildinfo
