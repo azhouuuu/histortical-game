@@ -374,6 +374,7 @@ export function RecruitScreen({
         <RecruitTrial
           key={visit.retainer.id}
           retainer={visit.retainer}
+          character={character}
           light={visit.light}
           sound={sound}
           onQuit={() => setVisit(null)}

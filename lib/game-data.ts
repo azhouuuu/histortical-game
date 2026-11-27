@@ -296,6 +296,20 @@ export type GameEvent = {
   age?: number
   /** 开场：逐段读出。描写要多于结论，玩家才有「在场」的感觉 */
   prologue?: string[]
+  /** 为什么会有这一则 —— 目录页上「因为……」那一行。主线就靠它连起来，
+      不然九则只是九个关卡 */
+  because?: string
+  /** 野战才有：对面带了多少兵。你的兵由统率算，他的写在这里。
+      朝堂上的事不填 —— 兵多在那里没有用 */
+  foeTroops?: number
+  /** 阵前单挑：一场仗打到主将下场是罕见的，所以只有两则填了它 */
+  duelist?: { name: string; wu: number; line: string }
+  /** 打下来长什么（只算第一次收录）。
+      从前六维只在抉择里小幅加减，十九岁到二十八岁看不出变化 ——
+      于是「成长」只是数字在抖。这一栏是主线专用的那一份长进 */
+  growth?: Effects
+  /** 这一战教会了你什么 —— 结算时一并说出来，别让玩家自己去猜 */
+  taught?: string
   description: string
   choices: Choice[]
   history: {
@@ -536,7 +550,10 @@ export const characters: Character[] = [
     portrait: '/images/characters/taizong.jpg',
     tagline: '刀锋与史笔之间，走出一条贞观之路。',
     difficulty: '入门',
-    start: { zhi: 80, zheng: 86, wu: 88, tong: 95, mei: 82, yi: 80 },
+    /* 十九岁的底子 —— 不是「天策上将」，是个还没打过仗的次子。
+       玄武门那一夜的六维（统率九十五、武力八十八）是十二则之后才长出来的，
+       开局就给他，等于把答案先写在卷首。 */
+    start: { zhi: 56, zheng: 52, wu: 62, tong: 55, mei: 60, yi: 50 },
     estate: { guoku: 62, minxin: 68 },
     acts: ['晋阳', '夺嫡', '贞观'],
     events: [
@@ -550,6 +567,9 @@ export const characters: Character[] = [
         scene: dawnGate,
         act: 1,
         age: 19,
+        because: '你要让玄武门再发生一次 —— 可这条路，得从十九岁的晋阳重新走。',
+        growth: { yi: 3, zheng: 2 },
+        taught: '起兵不是勇气，是时机 —— 再等一个月，太原就不是你的了',
         prologue: [
           '大业十三年五月，晋阳。你十九岁，跟着父亲在太原留守府里做事。',
           '刘武周的马已经过了雁门，突厥的使者三天来一次。父亲在堂上叹气，说：我们进退都是死。',
@@ -598,6 +618,440 @@ export const characters: Character[] = [
         },
       },
       {
+        id: 'qianshuiyuan',
+        name: '浅水原',
+        year: 618,
+        era: '武德元年 · 公元 618 年',
+        type: '主线',
+        difficulty: 2,
+        scene: dustStorm,
+        act: 1,
+        age: 20,
+        foeTroops: 13000,
+        because: '旗号立住了，可关中还坐着薛举 —— 你不去打他，他就来打长安。',
+        growth: { tong: 3, zhi: 2 },
+        taught: '兵败不在勇，在粮 —— 你记了八年',
+        prologue: [
+          '武德元年六月，高墌城。你二十岁，第一次独自挂帅。',
+          '疟疾缠了你五日，帐里的水换了七遍。薛举的兵就在城下列阵，一天比一天近。',
+          '你把刘文静和殷开山叫进来，只交代了一句：「深沟高垒，勿与战。」说完就躺回去了 —— 你以为这一句就够了。',
+        ],
+        description:
+          '薛举据兰州，拥兵十三万，东向关中。你病在床上，军权在别人手里。守，是等他自己饿；战，是把长安的兵一次押上桌。',
+        choices: [
+          {
+            id: 'a',
+            title: '交代一句「勿战」，回帐养病',
+            detail: '把兵权交给刘文静、殷开山，坚壁不出，等他粮尽。',
+            effects: { tong: 14, yi: 6, wu: -6 },
+            means: ['tong', 'yi'],
+            isHistorical: true,
+            outcome: '刘文静与殷开山没守住这句交代。唐军出城列阵，浅水原一败，死者十之五六。',
+            aftermath: '败报送回长安，父亲没有骂你 —— 他只是很久没说话。',
+          },
+          {
+            id: 'b',
+            title: '强撑病体，到城头坐镇',
+            detail: '不进帐，就在城楼上撑着，让所有人看见你还在。',
+            effects: { wu: 10, tong: 8, yi: 4 },
+            means: ['wu', 'tong'],
+            isHistorical: false,
+            outcome: '主将露面，众将不敢自专。两军对峙二十日，薛举粮尽退兵，高墌守住了。',
+            aftermath: '你烧退了三天才敢真的躺下。这一仗没赢，也没输。',
+          },
+          {
+            id: 'c',
+            title: '弃高墌，退守长安',
+            detail: '不和他争这一城，把兵带回去，等关中站稳再说。',
+            effects: { tong: 6, mei: -8, zheng: -6 },
+            means: ['tong', 'zheng'],
+            isHistorical: false,
+            outcome: '高墌不战而弃，泾州以北的县城望风而降。长安震动，朝中有人上表请换帅。',
+            aftermath: '退得干净，也退得难看。',
+          },
+        ],
+        history: {
+          choice: '交代一句「勿战」，回帐养病',
+          result:
+            '武德元年六月，唐军在浅水原大败：慕容罗睺、李安远战死，刘弘基被俘，士卒死者十之五六。八月薛举病死，其子薛仁杲继位；九月李世民再战，坚壁六十余日，待其粮尽，一战破之。',
+          analysis:
+            '这是李世民一生少有的败仗，败因不在兵，在「将令只是一句话」。他要别人勿战，却没有说清为什么不能战、不听又当如何 —— 话没落成制度，就等于没说。第二年他在柏壁用同一套办法赢回来：不是学会了打仗，是学会了怎么让话算数。',
+        },
+      },
+      {
+        id: 'liuwuzhou',
+        name: '柏壁',
+        year: 620,
+        era: '武德三年 · 公元 620 年',
+        type: '主线',
+        difficulty: 2,
+        scene: steppeSnow,
+        act: 1,
+        age: 21,
+        foeTroops: 50000,
+        because: '浅水原那一败让你记住了粮道 —— 这一次，你用同一条道理赢回来。',
+        growth: { tong: 4, yi: 2 },
+        taught: '同一条道理，可以拿去赢回来',
+        prologue: [
+          '武德二年，刘武周的马过了雁门。宋金刚陷晋阳，裴寂败于介州，齐王元吉连夜弃城，跑回长安。',
+          '父亲的手敕送到秦王府，只有一句：贼势如此，宜弃大河以东，谨守关西。',
+          '你把那道手敕摊在案上看了半夜。晋阳是起兵的地方，丢了它，你连「从哪里来」都说不清。',
+        ],
+        description:
+          '河东尽失，朝议弃守。你手上只有三万人，对面是宋金刚的锐卒，背后是父亲已经写好的退守诏。要不要拿这支兵去赌一个「不弃」。',
+        choices: [
+          {
+            id: 'a',
+            title: '上表请战，屯柏壁断其粮',
+            detail: '渡河屯柏壁，深沟高垒不出，只派轻骑截他的运粮道。',
+            effects: { tong: 16, wu: 8, zheng: 4 },
+            means: ['tong', 'wu'],
+            isHistorical: true,
+            outcome: '对峙五月，宋金刚粮尽北撤。你追了一昼夜二百里，八战八胜，晋阳收复。',
+            aftermath: '追到雀鼠谷，将士三日不解甲。你也没解。',
+          },
+          {
+            id: 'b',
+            title: '依诏弃河东，守关西',
+            detail: '烧仓廪、迁民户，退守潼关，把河东让出去。',
+            effects: { tong: 4, mei: -10, wu: -8 },
+            means: ['tong', 'yi'],
+            isHistorical: false,
+            outcome: '河东州县尽入刘武周之手。关中日日戒严，朝中开始有人说秦王不敢战。',
+            aftermath: '退得稳，可长安城外多了十万流民。',
+          },
+          {
+            id: 'c',
+            title: '急攻晋阳，一战定河东',
+            detail: '不等他粮尽，直接扑晋阳，抢在冬天之前打完。',
+            effects: { wu: 12, tong: -8 },
+            means: ['wu', 'tong'],
+            isHistorical: false,
+            outcome: '晋阳城坚，攻了四十日不下。宋金刚回师夹击，唐军死伤过半，退回河东。',
+            aftermath: '冬天的雪落下来，把没埋完的人盖住了。',
+          },
+        ],
+        history: {
+          choice: '上表请战，屯柏壁断其粮',
+          result:
+            '武德二年十一月，李世民自龙门渡河，屯柏壁，坚壁不战，遣轻骑断宋金刚粮道。对峙五月，宋金刚粮尽北走，李世民追击一昼夜二百余里，八战八胜，收复晋阳。',
+          analysis:
+            '柏壁之战打的不是勇，是「谁先饿」。李世民在这里第一次把「守」用成了攻势：不和你打，只让你的粮车到不了。这套办法他在虎牢关又用了一次，在渭水用不了 —— 因为那时他没有粮道可以断。',
+        },
+      },
+      {
+        id: 'hulao',
+        name: '虎牢关',
+        year: 621,
+        era: '武德四年 · 公元 621 年',
+        type: 'Boss',
+        difficulty: 3,
+        scene: dustStorm,
+        act: 1,
+        age: 23,
+        foeTroops: 12000,
+        duelist: {
+          name: '窦建德',
+          wu: 74,
+          line: '他把中军的大纛插在阵前，自己立在纛下 —— 十万人看着，他不退。',
+        },
+        because: '河东收回来了，可洛阳还围着；洛阳还没下，河北的十万兵已经上路。',
+        growth: { tong: 4, wu: 3 },
+        taught: '十万人在围洛阳，先打的是来援的那一路',
+        prologue: [
+          '武德四年五月，洛阳城下。你围了王世充八个月，城里的树皮都吃完了。',
+          '然后斥候来报：窦建德率十万众，已过成皋，来救洛阳。',
+          '帐里第一次吵起来。有人说退，有人说分兵。屈突通把头盔摔在案上：「腹背受敌，此危道也。」',
+        ],
+        description:
+          '洛阳未下，窦建德十万众已至虎牢。退则前功尽弃，分兵则两线皆薄。你要在四十里之外，决定这十万人是来救人的，还是来送命的。',
+        choices: [
+          {
+            id: 'a',
+            title: '分兵围洛，自率精骑趋虎牢',
+            detail: '留主力继续围城，带三千五百骑连夜抢占虎牢关。',
+            effects: { tong: 18, wu: 16, zheng: 6 },
+            means: ['tong', 'wu'],
+            isHistorical: true,
+            outcome: '你据虎牢，窦建德不得进。五月一战，擒建德于阵前，王世充随即出降 —— 一朝两王。',
+            aftermath: '你把两匹马拉进洛阳。城里的人趴在城墙上看了很久。',
+          },
+          {
+            id: 'b',
+            title: '解洛阳之围，全军迎窦建德',
+            detail: '放弃洛阳，集中全部兵力与窦建德野战。',
+            effects: { wu: 14, tong: -10 },
+            means: ['wu', 'tong'],
+            isHistorical: false,
+            outcome: '洛阳之围一解，王世充出城追击。你腹背受敌，苦战得脱，八个月的围城白费。',
+            aftermath: '退回关中时，军中少了一半人。',
+          },
+          {
+            id: 'c',
+            title: '退保潼关，弃洛阳',
+            detail: '不赌这一把，把兵带回关中，守住根本。',
+            effects: { tong: 6, mei: -8, wu: -8 },
+            means: ['tong', 'zheng'],
+            isHistorical: false,
+            outcome: '洛阳、河北尽失，中原重回群雄之手。朝中无人再提东进。',
+            aftermath: '潼关的关门在身后合上，声音很沉。',
+          },
+        ],
+        history: {
+          choice: '分兵围洛，自率精骑趋虎牢',
+          result:
+            '武德四年五月，李世民留主力围洛阳，自率骁骑三千五百趋虎牢。窦建德列阵二十里，李世民按兵不动，待其阵久兵疲，亲率轻骑冲阵，擒窦建德。王世充见援绝，出降。一战而两王皆下。',
+          analysis:
+            '虎牢关不是以少胜多的传奇，是「算准了对方必须速战」：窦建德十万人日耗粮千石，拖一天就少一天。李世民抢的不是关，是让对手的时间站在自己这边。也正因为这一仗，他功高到了无法再赏的地步 —— 天策上将就是这么来的。',
+        },
+      },
+      {
+        id: 'tiance',
+        name: '天策开府',
+        year: 621,
+        era: '武德四年 · 公元 621 年',
+        type: '抉择',
+        difficulty: 2,
+        scene: palaceFlank,
+        act: 2,
+        age: 23,
+        because: '虎牢一战擒了两王，父皇不知道该赏你什么了 —— 只好给你一个从来没有过的位置。',
+        growth: { zheng: 4, mei: 3 },
+        taught: '位置是父皇给的，班底是自己攒的',
+        prologue: [
+          '十月，诏书下来：加号天策上将，领司徒、陕东道大行台尚书令，开天策府，置官属。位在王公之上。',
+          '你二十七岁不到，府里的属官比东宫还多。房玄龄把名册递上来时，手指在那个「府」字上停了一下。',
+          '同一个月，你在府西开了一间屋子，挂上一块匾：文学馆。',
+        ],
+        description:
+          '天策府是你自己的班子，陕东道是你的封地，文学馆是你的人望。这三样加在一起，是「权」—— 也是太子夜里睡不着的原因。要不要全收下，收多少。',
+        choices: [
+          {
+            id: 'a',
+            title: '开府置属，又开文学馆',
+            detail: '杜如晦、房玄龄、虞世南、褚亮……十八人，号十八学士。',
+            effects: { zheng: 16, mei: 12, zhi: 8 },
+            means: ['zheng', 'mei'],
+            isHistorical: true,
+            outcome: '四方之士争入秦王府。时人说「登瀛洲」—— 意思是进了这道门，就算到了仙境。',
+            aftermath: '府门每天开到深夜。东宫的灯，也亮到深夜。',
+          },
+          {
+            id: 'b',
+            title: '只受虚衔，辞让实权',
+            detail: '上表辞去陕东道大行台，天策府只留文书，不置属官。',
+            effects: { mei: 8, yi: 10, zheng: -12 },
+            means: ['yi', 'mei'],
+            isHistorical: false,
+            outcome: '朝中称你谦退。可府里的旧人开始另寻出路 —— 跟着一个不要权的主公，前程在哪里。',
+            aftermath: '辞表递上去那天，房玄龄请了病假。',
+          },
+          {
+            id: 'c',
+            title: '只纳武将，不入文士',
+            detail: '天策府只收能打仗的，文学馆不开 —— 兵在手里就够了。',
+            effects: { wu: 14, tong: 10, zheng: -8, mei: -6 },
+            means: ['wu', 'tong'],
+            isHistorical: false,
+            outcome: '秦王府成了一座军营。武人服你，士人不来 —— 而朝堂上的话，从来是士人说的。',
+            aftermath: '府里每天听得见操练，听不见议论。',
+          },
+        ],
+        history: {
+          choice: '开府置属，又开文学馆',
+          result:
+            '武德四年十月，李世民加号天策上将，开天策府，置官属。同年于府西置文学馆，延杜如晦、房玄龄、虞世南、褚亮等十八人，号「十八学士」。',
+          analysis:
+            '天策府是唐初唯一一个「不属于朝廷」的班子：它有属官、有封地、有文士，等于一个小朝廷。玄武门之变的组织基础就在这里 —— 那一夜能调得动的人，几乎全是天策府和文学馆的旧人。功劳变成权力，权力变成威胁，这条链子是从这一纸诏书开始的。',
+        },
+      },
+      {
+        id: 'liuheita',
+        name: '洺水',
+        year: 622,
+        era: '武德五年 · 公元 622 年',
+        type: '主线',
+        difficulty: 3,
+        scene: riverNight,
+        act: 2,
+        age: 24,
+        foeTroops: 50000,
+        duelist: {
+          name: '刘黑闼',
+          wu: 80,
+          line: '他提槊出阵，隔着水喊你的名字。河北的兵跟着一起喊。',
+        },
+        because: '天策府里坐满了人，东宫那边开始数你府上有几个人。',
+        growth: { tong: 3, wu: 2 },
+        taught: '河北降了又反 —— 打服不算服',
+        prologue: [
+          '武德四年七月，窦建德被斩于长安市。河北的人没有忘他。',
+          '半年之内，刘黑闼尽复窦建德故地，建德旧将争相响应。你再一次东出，在洺水南岸与他隔水相持。',
+          '水在涨。堰在上游，守堰的是你的人。',
+        ],
+        description:
+          '刘黑闼善守，硬攻要填人命。上游有堰，决之则水淹其营 —— 但水不认人，淹的还有城里的百姓。',
+        choices: [
+          {
+            id: 'a',
+            title: '决堰灌营，一战破之',
+            detail: '等其半渡而决堰，水淹刘黑闼大营，趁乱掩杀。',
+            effects: { wu: 18, tong: 10, mei: -10 },
+            means: ['wu', 'tong'],
+            isHistorical: true,
+            outcome: '洺水暴涨，刘黑闼军溃，斩首万余。他带二百骑逃入突厥。',
+            aftermath: '水退之后，河滩上的人摆了三天才收完。',
+          },
+          {
+            id: 'b',
+            title: '围而不攻，待其自溃',
+            detail: '不决堰，长围困之，等河北的粮吃完。',
+            effects: { tong: 14, mei: 8, wu: -6 },
+            means: ['tong', 'mei'],
+            isHistorical: false,
+            outcome: '围了四个月，刘黑闼弃城走突厥。河北降而复叛者，比来时更多。',
+            aftermath: '你走的时候，路边没有人跪送。',
+          },
+          {
+            id: 'c',
+            title: '上表请太子出征',
+            detail: '这一功让出去，让东宫也有一场自己的胜仗。',
+            effects: { yi: 14, mei: 10, wu: -8, tong: -6 },
+            means: ['yi', 'mei'],
+            isHistorical: false,
+            outcome: '李建成用魏征之策，以怀柔收河北，不战而定。朝中开始说：太子也能带兵。',
+            aftermath: '你把兵符交出去那天，尉迟敬德在门口站了很久。',
+          },
+        ],
+        history: {
+          choice: '决堰灌营，一战破之',
+          result:
+            '武德五年三月，李世民与刘黑闼相持于洺水。唐军先塞上游，待刘黑闼渡水攻营时决堰，水大至，敌军大溃，斩首万余。刘黑闼率二百骑奔突厥。同年十二月，刘黑闼再起，太子李建成用魏征之策，以安抚平河北。',
+          analysis:
+            '洺水赢得很干净，也很伤。河北此后仍反复，直到李建成改用「不再追究」才安定下来。同一个人、同一块地，你靠威，他靠恕 —— 这是兄弟二人第一次在「怎么治国」上分出高下，也是父皇开始犹豫的原因。',
+        },
+      },
+      {
+        id: 'yangwengan',
+        name: '杨文干',
+        year: 624,
+        era: '武德七年 · 公元 624 年',
+        type: '抉择',
+        difficulty: 3,
+        scene: nightRaid,
+        act: 2,
+        age: 26,
+        because: '你让出去的功，太子接住了；他接住的还有庆州的三千副甲。',
+        growth: { zheng: 4, zhi: 2 },
+        taught: '兄弟动手之前，先动的是父皇的疑心',
+        prologue: [
+          '武德七年六月，父亲幸仁智宫。太子留守长安。',
+          '庆州都督杨文干—— 太子旧部 —— 收到了一批甲胄。押送的人是东宫郎将尔朱焕和校尉桥公山，走到半路，两个人拐进了仁智宫。',
+          '父亲把太子召来，太子跪在阶下，一句话没辩。当天夜里，父亲单独见了你。',
+        ],
+        description:
+          '父亲说：你平了杨文干，回来就立你为太子，建成封蜀王。这句话没有第三个人听见。你要不要信。',
+        choices: [
+          {
+            id: 'a',
+            title: '受诏平叛，等父皇践诺',
+            detail: '领兵去庆州，打完回来再说。',
+            effects: { yi: 12, tong: 10, zheng: -8 },
+            means: ['yi', 'tong'],
+            isHistorical: true,
+            outcome: '你行至宁州，杨文干已被部下所杀。回朝时，父亲的诏书改了：太子府属官流放，兄弟二人各不追究。',
+            aftermath: '你在宁州收到诏书，把它折了两折，收进袖子里。',
+          },
+          {
+            id: 'b',
+            title: '按兵不动，请父皇先下诏',
+            detail: '不见诏书不动身。先立储，再平叛。',
+            effects: { zheng: 14, zhi: 10, mei: -8 },
+            means: ['zheng', 'zhi'],
+            isHistorical: false,
+            outcome: '父亲震怒，斥你「以兵要君」。虽仍许你平叛，但「立为太子」那句话，再没提过。',
+            aftermath: '仁智宫的灯灭了。你知道那句话永远不会兑现了。',
+          },
+          {
+            id: 'c',
+            title: '借平叛之名，收其旧部',
+            detail: '把杨文干的兵收进天策府，人是你的，罪名是他的。',
+            effects: { wu: 12, tong: 8, zheng: 6, mei: -10 },
+            means: ['wu', 'tong'],
+            isHistorical: false,
+            outcome: '庆州兵尽入秦王府。东宫大惊，连夜调长安禁军换防 —— 从此宫门内外，各是各的人。',
+            aftermath: '从这一夜起，两府的人在路上遇见，不再打招呼。',
+          },
+        ],
+        history: {
+          choice: '受诏平叛，等父皇践诺',
+          result:
+            '武德七年六月，庆州都督杨文干反。高祖许诺李世民：平叛之后立为太子，封建成为蜀王。李世民行至宁州，杨文干已为部下所杀。元吉与妃嫔为建成说情，高祖改口，归罪于太子府属官王珪、韦挺，流之，兄弟皆不问。',
+          analysis:
+            '杨文干之变是一次全面摊牌又全面收场：父亲许了诺又收回，太子犯了事却没废。从此双方都明白了一件事 —— 在父皇那里求公道，是求不到的。玄武门之所以发生，是因为所有人都试过了不用它的办法。',
+        },
+      },
+      {
+        id: 'taibai',
+        name: '太白经天',
+        year: 626,
+        era: '武德九年 · 公元 626 年',
+        type: '抉择',
+        difficulty: 3,
+        scene: palaceHall,
+        act: 2,
+        age: 28,
+        because: '父皇的诺言没有兑现，兄弟之间最后那层纸，也没了。',
+        growth: { zhi: 3, zheng: 3 },
+        taught: '天象不是天意，是谁先把这道奏疏递上去',
+        prologue: [
+          '六月初一，太白经天。白日里能看见的那颗星，连着走了三天。',
+          '太史令傅奕的密奏递进宫里：太白见秦分，秦王当有天下。',
+          '父亲把这道奏疏原封不动地拿给你看。他什么也没说，只是看着你 —— 那一瞬间你知道，他信了。',
+        ],
+        description:
+          '天象已经说破，父亲在等你的反应。你可以辩，可以走，也可以把这件事反过来用：让明天那一场对质，变成你唯一的机会。',
+        choices: [
+          {
+            id: 'a',
+            title: '反告建成元吉，请明日对质',
+            detail: '密奏太子与齐王淫乱后宫，请父皇明日召三人当廷对质。',
+            effects: { zheng: 16, zhi: 14, yi: 6 },
+            means: ['zheng', 'zhi'],
+            isHistorical: true,
+            outcome: '父亲下诏：明日早朝，三兄弟当面对质。这一夜，你调了八百人入宫。',
+            aftermath: '你回府时天还没亮。尉迟敬德在门口等你，甲已经穿好了。',
+          },
+          {
+            id: 'b',
+            title: '连夜出城，回洛阳',
+            detail: '离开长安，以洛阳为根本，割据东都。',
+            effects: { tong: 12, wu: 8, mei: -10, zheng: -8 },
+            means: ['tong', 'wu'],
+            isHistorical: false,
+            outcome: '你带亲兵出了长安。三日后，朝廷下诏削去你天策上将之号，洛阳与长安，从此两分。',
+            aftermath: '走到潼关时，你回头看了一次。城楼在雾里，看不清。',
+          },
+          {
+            id: 'c',
+            title: '交出兵权，自请削爵',
+            detail: '上表请解天策府，归藩待罪，以全身家。',
+            effects: { yi: 16, mei: 6, wu: -14, zheng: -10 },
+            means: ['yi', 'mei'],
+            isHistorical: false,
+            outcome: '父亲收了兵符，留你在京，赐第宅，不许出城。秦王府的人，一夜散尽。',
+            aftermath: '府门锁上那天，房玄龄最后一个走。',
+          },
+        ],
+        history: {
+          choice: '反告建成元吉，请明日对质',
+          result:
+            '武德九年六月初三，傅奕密奏「太白见秦分，秦王当有天下」。高祖以奏示李世民，李世民反告建成、元吉淫乱后宫。高祖决定次日召三人当廷对质。六月初四，玄武门之变。',
+          analysis:
+            '「太白经天」是压垮这件事的最后一根稻草，但它不是原因 —— 原因是九年里攒下的三样东西：功（虎牢之后无官可赏）、权（天策府与陕东道）、忌（杨文干之后父皇也护不住他）。天象只是让所有人都不得不承认：这事拖不下去了。',
+        },
+      },
+      {
         id: 'xuanwu',
         name: '玄武门之变',
         year: 626,
@@ -607,6 +1061,9 @@ export const characters: Character[] = [
         scene: dawnGate,
         act: 2,
         age: 28,
+        because: '所有的事都指向这一天 —— 你已经知道每一个理由。',
+        growth: { yi: 4, wu: 3 },
+        taught: '这一夜没有第二条路 —— 你早就知道了',
         prologue: [
           '武德九年六月初三，太白经天。太史令傅奕密奏：太白见秦分，秦王当有天下。',
           '你接到这句话时正在演武场校弓。张公谨站在场边，手里攥着半枚虎符，一句话没说。',
@@ -662,8 +1119,9 @@ export const characters: Character[] = [
         type: '精英',
         difficulty: 3,
         scene: riverMist,
-        act: 2,
+        act: 3,
         age: 28,
+        because: '玄武门的血还没干，渭水北岸的马蹄已经到了。',
         prologue: [
           '八月，渭水浅得能看见河底的石头。颉利可汗的十万骑停在北岸，营火从武功一直排到高陵。',
           '长安城里只剩不到三万兵。萧瑀在殿上问：陛下打算怎么办。你没有回答，只让人牵马。',
@@ -721,6 +1179,7 @@ export const characters: Character[] = [
         scene: palaceHall,
         act: 3,
         age: 29,
+        because: '皇位坐稳了，接下来要回答的是：这个天下按谁的规矩走。',
         prologue: [
           '贞观元年正月，你第一次以天子的身份坐在太极殿。',
           '案上摆着两份奏疏。一份请封宗室子弟为世袭刺史；另一份是魏征的《论分封疏》，开篇写着：臣闻为人臣者，有言于君而不敢尽者，非忠也。',
@@ -778,6 +1237,7 @@ export const characters: Character[] = [
         scene: palaceFlank,
         act: 3,
         age: 50,
+        because: '二十三年过去，你要留下一部书给太子 —— 也给自己一个交代。',
         prologue: [
           '贞观二十二年，你五十岁。这一年，你写完了《帝范》十二篇。',
           '东宫的书房烧着炭，还是冷。你写字之前要先把手指在袖子里捂一会。',
@@ -1682,7 +2142,7 @@ export const retainers: Retainer[] = [
    这条曲线就是「成长」本身 —— 它和你在一幕里被打掉多少无关，
    只和时间有关。 */
 
-/** 过幕时的回归系数：把本幕的亏损补回七成 */
+/** 过幕时的回归系数：把本幕掉的补回七成 —— 但只补到「底子」，不压掉长上去的 */
 export const ACT_RECOVER = 0.7
 
 /** 按岁数算的成长。三十上下长筋骨与见识，四十之后长定力，短气力 */
@@ -1693,7 +2153,12 @@ export const ageDrift = (age: number): Partial<FacultyState> => {
   return { zhi: 1, zheng: 1, yi: 3, wu: -4, tong: -2 }
 }
 
-/** 进下一幕时的六维：向底子回归 + 年岁加减 + 幕府助益 */
+/** 进下一幕时的六维：修复亏损 + 年岁加减 + 幕府助益
+ *
+ *  从前这里是对「底子」回归七成 —— 那时起手就是满值，回归等于修正一次手滑。
+ *  现在起手只有五十几，长上去的每一点都不容易，再往回拉就等于白打。
+ *  所以只补掉下来的，不压长上去的：低于底子才捞，高于底子原样留着。
+ */
 export const advanceFaculties = (
   current: FacultyState,
   base: FacultyState,
@@ -1703,7 +2168,10 @@ export const advanceFaculties = (
   const drift = ageDrift(nextAge)
   const next = { ...current }
   for (const key of facultyKeys) {
-    const recovered = current[key] + (base[key] - current[key]) * ACT_RECOVER
+    const recovered =
+      current[key] < base[key]
+        ? current[key] + (base[key] - current[key]) * ACT_RECOVER
+        : current[key]
     const grown = recovered + (drift[key] ?? 0) + (boons[key] ?? 0)
     next[key] = Math.max(12, Math.min(100, Math.round(grown)))
   }
@@ -1728,6 +2196,89 @@ export const isEventUnlocked = (index: number, completed: number[]) =>
 
 export const actOf = (event: GameEvent, index: number): Act =>
   event.act ?? (((index % 3) + 1) as Act)
+
+/* ── 主线 ──
+   九则事件如果只是照年份排，玩家看到的是一张清单。
+   所以给一个人一条「要办的事」：目标写在最前，中间三段各自回答一个问题，
+   走完一段点亮一格。走完这一段，才知道下一段为什么要走。
+
+   这是「因果链」唯一的落地点：不是开场念一段旁白，
+   而是每一次翻开目录，都看得见自己离那件事还有几步。 */
+
+export type MainlineStage = {
+  key: string
+  /** 一个字：功 / 权 / 忌 */
+  name: string
+  /** 这一段在回答什么 */
+  asks: string
+  /** 属于这一段的事件 id，按时间排 */
+  events: string[]
+}
+
+export type Mainline = {
+  /** 终局：走完全部才解锁 */
+  goal: { eventId: string; name: string; line: string }
+  /** 开场那一句「你要做什么」 */
+  premise: string
+  stages: MainlineStage[]
+}
+
+export const mainlines: Record<string, Mainline> = {
+  taizong: {
+    goal: {
+      eventId: 'xuanwu',
+      name: '玄武门',
+      line: '六月初四，长安城北。你已经知道自己为什么站在这里。',
+    },
+    premise: '走到六月初四，并且知道自己为什么站在那里。功、权、忌，三段缺一不可。',
+    stages: [
+      {
+        key: 'gong',
+        name: '功',
+        asks: '凭什么让人跟你',
+        events: ['qibing', 'qianshuiyuan', 'liuwuzhou', 'hulao'],
+      },
+      { key: 'quan', name: '权', asks: '手里有什么', events: ['tiance'] },
+      {
+        key: 'ji',
+        name: '忌',
+        asks: '他们为什么怕你',
+        events: ['liuheita', 'yangwengan', 'taibai'],
+      },
+    ],
+  },
+}
+
+export const mainlineOf = (characterId: string): Mainline | null => mainlines[characterId] ?? null
+
+/** 这一则在主线里的位置。不在主线里就返回 null */
+export const stageOf = (characterId: string, eventId: string) => {
+  const line = mainlineOf(characterId)
+  if (!line) return null
+  for (let i = 0; i < line.stages.length; i++) {
+    const at = line.stages[i].events.indexOf(eventId)
+    if (at >= 0) return { stage: line.stages[i], index: i, at, of: line.stages[i].events.length }
+  }
+  return null
+}
+
+/** 主线进度：每一段走了几格、一共几格 */
+export const mainlineProgress = (character: Character, completed: number[]) => {
+  const line = mainlineOf(character.id)
+  if (!line) return null
+  const hit = (id: string) => {
+    const i = character.events.findIndex((e) => e.id === id)
+    return i >= 0 && completed.includes(i)
+  }
+  const stages = line.stages.map((s) => ({ ...s, done: s.events.filter(hit).length }))
+  return {
+    stages,
+    done: stages.reduce((n, s) => n + s.done, 0),
+    total: stages.reduce((n, s) => n + s.events.length, 0),
+    /* 终局只在全部走完之后才开 —— 这是「目标」二字的分量 */
+    open: stages.every((s) => s.done === s.events.length),
+  }
+}
 
 export type ActGroup = {
   act: Act

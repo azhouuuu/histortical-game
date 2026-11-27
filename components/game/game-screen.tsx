@@ -1,9 +1,22 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, Heart, Shield, Sparkles, Users, Zap } from 'lucide-react'
+import {
+  ChevronRight,
+  Eye,
+  Flag,
+  Heart,
+  HelpCircle,
+  Layers,
+  Sparkles,
+  Swords,
+  Target,
+  Users,
+  X,
+  Zap,
+} from 'lucide-react'
 import { GameHud } from './game-hud'
 import { InkFace } from './ink-face'
 import { OpponentDossier } from './opponent-dossier'
@@ -25,6 +38,7 @@ import {
   type Retainer,
 } from '@/lib/game-data'
 import {
+  absorbOf,
   beginFoeTurn,
   canPlay,
   closeEmptyFoeTurn,
@@ -37,6 +51,7 @@ import {
   playCard as commitCard,
   resolveFoeStep,
   startDuel,
+  troopsOf,
   type DuelPhase,
   type DuelState,
   type FoeStep,
@@ -102,6 +117,8 @@ type GameScreenProps = {
   onSheet: () => void
   /** 这一幕跟着你来的幕僚。空着就是独自应战 —— 牌桌与阵前令都要说清楚 */
   retainers?: Retainer[]
+  /** 阵前单挑的结果：正数压他气力，负数削你气力 */
+  edge?: number
 }
 
 /** 正中那一撞：你打出去的那张牌，飞起来、落下、或者被闪开 */
@@ -135,13 +152,17 @@ export function GameScreen({
   onCodex,
   onSheet,
   retainers = [],
+  edge = 0,
 }: GameScreenProps) {
   /* 教学局多给一回合：第一局的目标是让人把三个动作做完 */
   const turns = turnsOf(event.difficulty) + (tutorial ? 1 : 0)
   /** 你的气力上限：按门类定，帝王武将扛得住，文臣文人本钱在别处。
       教学局给一倍半 —— 第一局不该死在算账上 */
   const vigor = Math.round(classVigor[character.className] * (tutorial ? 1.6 : 1))
-  const stats: FacultyState = character.start ?? {
+  /* 牌桌上用的是「此刻」的六维，不是起手那一套。
+     从前这里读的是 character.start —— 于是玩家在十二则里长的那几十点，
+     一点都没进牌桌，成长就只是数字变好看。 */
+  const stats: FacultyState = resources ?? character.start ?? {
     zhi: 60,
     zheng: 60,
     wu: 60,
@@ -149,10 +170,12 @@ export function GameScreen({
     mei: 60,
     yi: 60,
   }
+  /* 野战：你的兵由统率算，他的人数是事件写死的 */
+  const troops = event.foeTroops ? troopsOf(stats.tong, event.foeTroops) : undefined
   /* 幕府带来的牌桌助益 —— 招贤若不落到这里，那条线就只是加几个六维 */
   const boonIds = retainers.map((r) => r.id)
   const [duel, setDuel] = useState<DuelState>(() =>
-    startDuel(opponent, deck, { vigor, stats, tutorial, turns, boons: boonIds }),
+    startDuel(opponent, deck, { vigor, stats, tutorial, turns, boons: boonIds, troops, edge }),
   )
   const [phase, setPhase] = useState<'play' | 'result'>('play')
   /** 开战说明：第一则自动弹一次，之后从右上角的问号再打开 */
@@ -838,6 +861,27 @@ function PlayerCard({
           </span>
         </div>
 
+        {/* 兵力：只有野战才有 —— 兵多，刀重一分，挨的轻一分 */}
+        {duel.troops && (
+          <div
+            className="flex items-center gap-1"
+            aria-label={`兵力 ${duel.troops.mine} 对 ${duel.troops.foe}`}
+            title="兵力由统率而定。兵多，打出去更重，挨的也更轻"
+          >
+            <Users className="size-3 shrink-0 text-[oklch(0.74_0.09_78)]" aria-hidden="true" />
+            <span className="relative block h-[5px] flex-1 overflow-hidden rounded-[1px] bg-paper/12">
+              <span
+                className="absolute inset-y-0 left-0 bg-[linear-gradient(to_right,oklch(0.52_0.07_72),oklch(0.76_0.1_82))]"
+                style={{ width: `${Math.round(absorbOf(duel.troops) * 100)}%` }}
+              />
+            </span>
+            <span className="shrink-0 font-display text-[8.5px] leading-none tabular-nums text-paper/45">
+              {duel.troops.mine}
+              <span className="text-paper/25"> : {duel.troops.foe}</span>
+            </span>
+          </div>
+        )}
+
         {/* 心力：这一回合还能使多大力气，石青色 */}
         <div
           className={cn(
@@ -1298,24 +1342,80 @@ function FoeTurnStage({
 }
 /* ───────────── 开战说明 ───────────── */
 
-const RULES: { title: string; body: string }[] = [
+/** 规则句里的一枚数字：放大、换色。玩家不必读完整句，先看见 4、8、13 */
+function Num({ children, tone = 'gold' }: { children: ReactNode; tone?: 'gold' | 'rust' }) {
+  return (
+    <b
+      className={cn(
+        'mx-[0.06em] font-display text-[1.24em] leading-none font-normal tabular-nums',
+        tone === 'rust' ? 'text-[oklch(0.5_0.17_30)]' : 'text-[oklch(0.54_0.14_64)]',
+      )}
+    >
+      {children}
+    </b>
+  )
+}
+
+/* 四块硬规则：一句话拆成三段，每段只留一个动作或一个数 */
+const RULES: {
+  title: string
+  icon: typeof Zap
+  tone: 'spirit' | 'gold' | 'rust'
+  lines: ReactNode[]
+}[] = [
   {
     title: '心力',
-    body: '每回合 4 点，出牌与闪避共用；用完只能结束回合，下回合才回满。',
+    icon: Zap,
+    tone: 'spirit',
+    lines: [
+      <>
+        每回合 <Num tone="rust">4</Num> 点
+      </>,
+      <>出牌 · 闪避共用</>,
+      <>回合结束回满</>,
+    ],
   },
   {
     title: '手牌',
-    body: '打不完的牌留着不弃，每回合再补 4 张，手上最多 8 张。',
+    icon: Layers,
+    tone: 'gold',
+    lines: [
+      <>
+        每回合补 <Num tone="rust">4</Num> 张
+      </>,
+      <>
+        手上至多 <Num tone="rust">8</Num> 张
+      </>,
+      <>打不完不弃</>,
+    ],
   },
   {
     title: '交手',
-    body: '他手里有没有避牌，看不出；他这一手打哪几路，也等牌翻过来才知道。',
+    icon: Swords,
+    tone: 'rust',
+    lines: [<>有无避牌 · 看不出</>, <>打哪几路 · 翻牌才知</>],
   },
   {
     title: '胜负',
-    body: '压到溃败线他就退，你归零则失手；回合用尽算未竟。',
+    icon: Flag,
+    tone: 'gold',
+    lines: [<>你归零 · 失手</>, <>回合用尽 · 未竟</>],
   },
 ]
+
+/* 第二层：点 [?] 才展开的原句。首屏不摆长句，但一个字都不删 */
+const RULE_DETAIL: { title: string; body: string }[] = [
+  { title: '心力', body: '每回合 4 点，出牌与闪避共用；用完只能结束回合，下回合才回满。' },
+  { title: '手牌', body: '打不完的牌留着不弃，每回合再补 4 张，手上最多 8 张。' },
+  { title: '交手', body: '他手里有没有避牌，看不出；他这一手打哪几路，也等牌翻过来才知道。' },
+  { title: '胜负', body: '压到溃败线他就退，你归零则失手；回合用尽算未竟。' },
+]
+
+const TONE_ICON = {
+  spirit: 'bg-[oklch(0.52_0.13_248/0.12)] text-[oklch(0.46_0.13_248)]',
+  gold: 'bg-[oklch(0.6_0.13_66/0.14)] text-[oklch(0.5_0.13_62)]',
+  rust: 'bg-[oklch(0.5_0.17_30/0.12)] text-[oklch(0.5_0.17_30)]',
+} as const
 
 function DuelGuide({
   opponent,
@@ -1328,116 +1428,267 @@ function DuelGuide({
   retainers: Retainer[]
   onClose: () => void
 }) {
+  /** 第二层「此令详解」：首屏只放提炼过的规则，原句收在这里 */
+  const [detail, setDetail] = useState(false)
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.key === 'Enter') onClose()
+      if (e.key === 'Escape') {
+        if (detail) {
+          setDetail(false)
+          return
+        }
+        onClose()
+      }
+      if (e.key === 'Enter' && !detail) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [detail, onClose])
+
+  const face = portraitOf(opponent)
+  const startHp = opponent.hp
+  /* 溃败区在气力条上的占比：13 / 44 */
+  const dangerPct = Math.max(4, Math.min(100, (opponent.breakAt / startHp) * 100))
+  const empty = retainers.length === 0
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="这一局的规矩"
-      className="animate-in fade-in fixed inset-x-0 top-0 z-50 flex h-[100dvh] items-center justify-center bg-ink/85 px-4 backdrop-blur-sm duration-200"
+      className="animate-in fade-in fixed inset-x-0 top-0 z-50 flex h-[100dvh] items-center justify-center bg-ink/88 px-3 backdrop-blur-sm duration-200"
     >
-      <div className="paper-texture animate-in fade-in zoom-in-95 relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[2px] border-2 border-gold/60 text-ink shadow-[0_30px_80px_-20px_oklch(0_0_0/0.9)] duration-300">
+      <div className="paper-texture animate-in fade-in zoom-in-95 relative max-h-[calc(100dvh-12px)] w-full max-w-3xl overflow-hidden rounded-[2px] border-2 border-gold/55 text-ink shadow-[0_30px_80px_-20px_oklch(0_0_0/0.9)] duration-300">
+        {/* 云纹：从右缘一圈圈浅弧压出去，替掉原来那个「陣」水印 */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -right-4 -top-10 font-display text-[170px] leading-none text-ink/[0.05] select-none"
-        >
-          陣
-        </span>
+          className="pointer-events-none absolute inset-y-0 right-0 w-24 opacity-[0.07] [background-image:repeating-radial-gradient(circle_at_100%_46%,transparent_0_9px,oklch(0.3_0.03_50)_9px_10px)]"
+        />
         <span aria-hidden="true" className="pointer-events-none absolute inset-[5px] rounded-[1px] border border-ink/12" />
 
-        <div className="relative px-6 pt-5 pb-4 sm:px-9 sm:pt-6 sm:pb-5">
-          <div className="flex items-center gap-2">
-            <span className="inline-block h-3 w-1 bg-rust" aria-hidden="true" />
-            <p className="text-[11px] tracking-[0.4em] text-rust/80">阵 前 令</p>
-            <span className="h-px flex-1 bg-ink/15" />
-            <span className="font-display text-[11px] tracking-[0.2em] text-ink/40">{turns} 回合</span>
+        {/* 对手剪影：压暗、去色、左缘化开 —— 看得见人影，认不出是谁 */}
+        {face && (
+          <div aria-hidden="true" className="pointer-events-none absolute top-0 right-0 h-[82%] w-[46%] overflow-hidden">
+            <Image
+              src={face}
+              alt=""
+              fill
+              sizes="40vw"
+              className="object-cover object-top opacity-[0.26] grayscale contrast-[1.35] brightness-[0.68] [mask-image:linear-gradient(to_left,black_26%,transparent_94%)]"
+            />
+            <span className="absolute inset-0 bg-[linear-gradient(to_top,var(--paper)_2%,transparent_44%)]" />
+            <span className="absolute top-[8%] right-[7%] -rotate-6 font-display text-[clamp(20px,3.2vh,30px)] leading-none tracking-[0.1em] text-[oklch(0.5_0.17_30/0.42)] select-none">
+              隋
+            </span>
+          </div>
+        )}
+
+        <div className="relative px-4 py-3 sm:px-6 sm:py-4">
+          {/* ── 第一眼：谁，以及怎么赢 ── */}
+          <div className="flex items-start gap-2 text-[10px] tracking-[0.34em] text-ink/45">
+            <span className="font-display text-[12px] text-rust">阵 前 令</span>
+            <span aria-hidden="true" className="mt-[7px] h-px w-5 bg-ink/20" />
+            <span className="font-display text-[11.5px] tabular-nums">{turns} 回合</span>
           </div>
 
-          <h2 className="mt-3 font-display text-[26px] leading-[1.15] tracking-[0.02em] text-ink sm:text-[31px]">
-            与 {opponent.name} 对阵
-          </h2>
-          <p className="mt-1 text-[12.5px] tracking-[0.06em] text-ink/55">
-            {opponent.title} · 破其气力至 {opponent.breakAt} 点，他就退了
-          </p>
+          <div className="mt-1.5 max-w-[76%]">
+            <h2 className="font-display text-[clamp(22px,4.3vh,34px)] leading-[1.14] tracking-[0.04em] text-ink">
+              与 {opponent.name} 对阵
+            </h2>
+            <p className="mt-1 text-[11.5px] tracking-[0.1em] text-ink/52">{opponent.title}</p>
+          </div>
 
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-            {RULES.map((rule) => (
-              <li key={rule.title} className="rounded-[1px] border border-ink/10 bg-ink/[0.035] px-3.5 py-2.5">
-                <p className="flex items-center gap-2 font-display text-[14px] tracking-[0.14em] text-ink">
-                  <span aria-hidden="true" className="inline-block size-1.5 shrink-0 rounded-full bg-rust/75" />
-                  {rule.title}
+          {/* 胜负条件：整屏最亮的一行 */}
+          <div className="mt-2 flex items-center gap-3 border-y border-ink/15 bg-[oklch(0.5_0.17_30/0.055)] py-1.5 pr-3 pl-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-rust/40 bg-rust/10">
+              <Target className="size-[17px] text-[oklch(0.5_0.17_30)]" aria-hidden="true" />
+            </span>
+            <p className="flex min-w-0 flex-1 items-baseline gap-1 text-[clamp(12px,1.8vh,14.5px)] leading-none text-ink/72">
+              破其气力至
+              <span className="mx-0.5 translate-y-[3px] font-display text-[clamp(26px,5.4vh,38px)] leading-none text-[oklch(0.5_0.17_30)] tabular-nums">
+                {opponent.breakAt}
+              </span>
+              点，他便退了
+            </p>
+            <div className="hidden w-[32%] shrink-0 sm:block">
+              <div className="flex items-baseline justify-between text-[clamp(9.5px,1.3vh,11px)] tracking-[0.14em] text-ink/42">
+                <span>溃败线</span>
+                <span className="tabular-nums">气力 {startHp}</span>
+              </div>
+              <div className="relative mt-1 h-[5px] w-full bg-ink/12">
+                <span
+                  className="absolute inset-y-0 left-0 bg-[linear-gradient(to_right,oklch(0.5_0.17_30),oklch(0.56_0.16_32/0.45))]"
+                  style={{ width: `${dangerPct}%` }}
+                />
+                <span className="absolute inset-y-0 right-0 w-px bg-ink/35" />
+              </div>
+            </div>
+          </div>
+
+          {/* ── 第二眼：四块硬规则，一句一段 ── */}
+          <ul className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {RULES.map(({ title, icon: Icon, tone, lines }) => (
+              <li key={title} className="border border-ink/12 bg-[oklch(1_0_0/0.36)] px-2 py-[7px]">
+                <p className="flex items-center gap-1.5">
+                  <span
+                    className={cn(
+                      'grid size-[clamp(18px,2.4vh,21px)] shrink-0 place-items-center rounded-[2px]',
+                      TONE_ICON[tone],
+                    )}
+                  >
+                    <Icon className="size-[clamp(10px,1.4vh,12px)]" aria-hidden="true" />
+                  </span>
+                  <span className="font-display text-[clamp(12px,1.9vh,15px)] tracking-[0.2em] text-ink/88">
+                    {title}
+                  </span>
                 </p>
-                <p className="mt-1.5 text-[13px] leading-[1.7] text-ink/80">{rule.body}</p>
+                <ul className="mt-[5px] space-y-[2px]">
+                  {lines.map((line, i) => (
+                    <li key={i} className="text-[clamp(10.5px,1.62vh,13.5px)] leading-[1.55] text-ink/68">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
-            <li className="rounded-[1px] border border-rust/25 bg-rust/[0.05] px-3.5 py-2.5 sm:col-span-2">
-              <p className="flex items-center gap-2 font-display text-[14px] tracking-[0.14em] text-rust">
-                <Shield className="size-3.5 shrink-0" aria-hidden="true" />
-                弱点 · {RESOURCE_LABEL[opponent.weak]}
-              </p>
-              <p className="mt-1.5 text-[13px] leading-[1.7] text-ink/80">
-                这一路他守得最薄 —— 同一张牌打这里，落下去最疼。
-              </p>
-            </li>
           </ul>
 
-          {/* 幕府：这一局谁跟着来。空着也要说出来 —— 招贤不该是装饰 */}
-          <div className="mt-3 rounded-[1px] border border-ink/12 bg-ink/[0.03] px-3.5 py-2.5">
-            <p className="flex items-center gap-2 font-display text-[13.5px] tracking-[0.14em] text-ink/90">
-              <Users className="size-3.5 shrink-0 text-ink/55" aria-hidden="true" />
-              幕 府
-              <span className="text-ink/40">
-                {retainers.length ? `· ${retainers.length} 人在侧` : '· 无人同行'}
-              </span>
-            </p>
-            {retainers.length ? (
-              <ul className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                {retainers.map((r) => (
-                  <li key={r.id} className="text-[12.5px] leading-[1.7] text-ink/75">
-                    <span className="font-display tracking-[0.08em] text-ink">{r.name}</span>
-                    <span aria-hidden="true" className="mx-1 text-ink/25">
-                      ·
-                    </span>
-                    {boons[r.id]?.short ?? r.boon}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1.5 text-[12.5px] leading-[1.7] text-rust/80">
-                这一局没有人替你筹谋。求贤那一页若空手过，牌桌上就是这样 ——
-                少一张牌、少一点心力，也少一条更早露出来的溃败线。
+          {/* ── 第三眼：这一局的特殊处（弱点 / 幕府） ── */}
+          <div className="mt-2 flex flex-col gap-1.5 sm:flex-row">
+            <div className="relative flex min-w-0 items-start gap-2 border border-rust/30 bg-rust/[0.06] px-2 py-[6px] sm:w-[45%]">
+              <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[2px] bg-rust/60" />
+              <Eye className="mt-[2px] size-[13px] shrink-0 text-[oklch(0.5_0.17_30)]" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-baseline gap-x-1.5 font-display text-[clamp(11.5px,1.6vh,13px)] tracking-[0.14em] text-[oklch(0.46_0.16_30)]">
+                  弱 点 · {RESOURCE_LABEL[opponent.weak]}
+                  <span className="text-[9px] tracking-[0.08em] text-rust/65">守备最薄</span>
+                </p>
+                <p className="mt-[2px] text-[clamp(10px,1.5vh,13px)] leading-[1.5] text-ink/62">
+                  同一张牌打这里，落下去最疼。
+                </p>
+              </div>
+            </div>
+
+            {/* 幕府：旁白体。空着更要紧，但它是「境况」，不该和规则抢字号 */}
+            <div className="min-w-0 flex-1 border-l-2 border-ink/18 pl-2">
+              <p className="flex items-center gap-1.5 text-[clamp(9.5px,1.32vh,11px)] tracking-[0.2em] text-ink/42">
+                <Users className="size-[11px]" aria-hidden="true" />
+                幕 府 · {empty ? '无人同行' : `${retainers.length} 人在侧`}
               </p>
-            )}
+              {empty ? (
+                <p
+                  className="mt-[3px] text-[clamp(10px,1.5vh,13px)] leading-[1.6] text-ink/58"
+                  style={{ fontFamily: '"Kaiti SC", "KaiTi", "STKaiti", serif' }}
+                >
+                  这一局没有人替你筹谋。少一张牌、少一点心力，也少一条更早露出来的溃败线。
+                </p>
+              ) : (
+                <p className="mt-[3px] text-[clamp(10px,1.5vh,13px)] leading-[1.55] text-ink/62">
+                  {retainers.slice(0, 3).map((r) => (
+                    <span key={r.id} className="mr-2.5 inline-block whitespace-nowrap">
+                      <span className="font-display tracking-[0.06em] text-ink/85">{r.name}</span>
+                      <span aria-hidden="true" className="mx-0.5 text-ink/25">
+                        ·
+                      </span>
+                      {boons[r.id]?.short ?? r.boon}
+                    </span>
+                  ))}
+                  {retainers.length > 3 && (
+                    <span className="text-ink/45">余 {retainers.length - 3} 人</span>
+                  )}
+                </p>
+              )}
+            </div>
           </div>
 
-          <div className="mt-4 flex items-center gap-2">
+          {/* ── 出手：一枚朱漆大印，旁边一枚 [?] ── */}
+          <div className="mt-3 flex items-center justify-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="group flex h-11 flex-1 items-center justify-center gap-2 rounded-sm bg-primary text-[14px] tracking-[0.26em] text-primary-foreground shadow-[0_6px_16px_-6px_oklch(0.5_0.15_30/0.9)] transition-all hover:brightness-110"
+              className="group relative flex h-[42px] w-[min(360px,68%)] items-center justify-center gap-3 overflow-hidden rounded-[2px] border border-[oklch(0.38_0.12_30)] bg-[linear-gradient(to_bottom,oklch(0.54_0.16_32),oklch(0.43_0.155_30))] text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/0.22),inset_0_-3px_8px_oklch(0_0_0/0.32),0_9px_20px_-9px_oklch(0.4_0.15_30/0.95)] transition-all hover:brightness-[1.08] active:translate-y-[1px]"
             >
-              入 局
-              <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-[0.16] [background-image:repeating-linear-gradient(96deg,oklch(1_0_0/0.6)_0_1px,transparent_1px_4px)]"
+              />
+              <Swords className="size-[16px] text-gold/60" strokeWidth={1.4} aria-hidden="true" />
+              <span className="text-[15px] tracking-[0.4em] drop-shadow-[0_1px_2px_oklch(0_0_0/0.5)]">拔剑入局</span>
+              <Swords className="size-[16px] -scale-x-100 text-gold/60" strokeWidth={1.4} aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={onClose}
-              className="flex h-11 items-center rounded-sm border border-ink/25 px-4 text-[12px] tracking-[0.16em] text-ink/55 transition-colors hover:border-ink/45 hover:text-ink/80"
+              onClick={() => setDetail(true)}
+              aria-label="此令详解"
+              title="此令详解（局中按 ? 可重看）"
+              className="grid size-[34px] shrink-0 place-items-center rounded-full border border-ink/28 text-ink/50 transition-colors hover:border-ink/55 hover:text-ink/85"
             >
-              知道了
+              <HelpCircle className="size-[15px]" aria-hidden="true" />
             </button>
           </div>
-          <p className="mt-2.5 text-center text-[11.5px] tracking-[0.12em] text-ink/45">
-            局中随时点右上角的 ? 重看此令
-          </p>
         </div>
+
+        {/* ── 详解层：原句都在这儿，首屏不让它们占地方 ── */}
+        {detail && (
+          <div
+            role="dialog"
+            aria-label="此令详解"
+            onClick={() => setDetail(false)}
+            className="animate-in fade-in absolute inset-0 z-30 flex flex-col bg-paper duration-150"
+          >
+            <div className="flex items-center justify-between border-b border-ink/15 px-4 py-2">
+              <p className="flex items-center gap-1.5 font-display text-[13.5px] tracking-[0.26em] text-ink/85">
+                <span aria-hidden="true" className="inline-block h-2.5 w-[3px] bg-rust" />
+                此 令 详 解
+              </p>
+              <button
+                type="button"
+                aria-label="收起"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setDetail(false)
+                }}
+                className="grid size-6 place-items-center text-ink/45 hover:text-ink/80"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="m-auto w-full px-4 py-3">
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {RULE_DETAIL.map((r) => (
+                    <li key={r.title} className="border border-ink/12 bg-ink/[0.03] px-3 py-2">
+                      <p className="font-display text-[clamp(12px,1.7vh,13.5px)] tracking-[0.16em] text-ink/85">
+                        {r.title}
+                      </p>
+                      <p className="mt-1 text-[clamp(11px,1.55vh,13px)] leading-[1.65] text-ink/68">{r.body}</p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2.5 border-l-2 border-ink/20 pl-2.5">
+                  <p className="text-[9.5px] tracking-[0.2em] text-ink/42">
+                    <Users className="mr-1 inline size-[11px] align-[-1px]" aria-hidden="true" />
+                    幕 府 · {empty ? '无人同行' : `${retainers.length} 人在侧`}
+                  </p>
+                  <p
+                    className="mt-1 text-[clamp(11px,1.55vh,13px)] leading-[1.7] text-ink/62"
+                    style={{ fontFamily: '"Kaiti SC", "KaiTi", "STKaiti", serif' }}
+                  >
+                    {empty
+                      ? '这一局没有人替你筹谋。求贤那一页若空手过，牌桌上就是这样 —— 少一张牌、少一点心力，也少一条更早露出来的溃败线。'
+                      : retainers.map((r) => `${r.name}：${boons[r.id]?.detail ?? r.boon}`).join('；')}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <p className="border-t border-ink/12 py-1.5 text-center text-[10px] tracking-[0.14em] text-ink/38">
+              点任意处收起
+            </p>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -254,12 +254,22 @@ export function ChapterBridge({
             ) : null}
           </div>
         )}
+        {/* 接缝上要说两件事：这一战你长了什么、得了哪张牌。
+            一行说不完，就分行 —— 挤成一句，玩家只会跳过 */}
         {note && (
-          <span
-            className="animate-veil-rise text-[10px] tracking-[0.26em] text-gold/55"
-            style={{ animationDelay: '1060ms' }}
-          >
-            {note}
+          <span className="flex flex-col items-center gap-1.5">
+            {note.split('\n').map((line, i) => (
+              <span
+                key={line}
+                className={cn(
+                  'animate-veil-rise text-[10px] tracking-[0.26em]',
+                  i === 0 ? 'text-gold/62' : 'text-paper/38',
+                )}
+                style={{ animationDelay: `${1020 + i * 180}ms` }}
+              >
+                {line}
+              </span>
+            ))}
           </span>
         )}
         <div className="flex items-center gap-1.5" aria-label={`已录 ${recorded} / ${total}`}>

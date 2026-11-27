@@ -1,5 +1,5 @@
 import type { CardDomain } from './cards'
-import type { ResourceKey, ResourceState } from './game-data'
+import { mainlineOf, type ResourceKey, type ResourceState } from './game-data'
 import { RESOURCE_LABEL, domainResource } from './paths'
 import { traitTone, type Beat, type TraitId } from './narrative'
 
@@ -92,7 +92,9 @@ export function addEventToRun(
   }
 }
 
-export type EndingId = 'shengshi' | 'baye' | 'quanshu' | 'shoucheng' | 'qingfu'
+/* yintai 是主线专属：玄武门那一夜没赢，后面的事一件都不会发生。
+   它不是「打得不好」的惩罚，是「没走到」的结局 —— 所以单列一支。 */
+export type EndingId = 'shengshi' | 'baye' | 'quanshu' | 'shoucheng' | 'qingfu' | 'yintai'
 
 /** 主导才具 → 结局原型。六维就是六张脸，一个人最靠哪一面，结局就往哪边落 */
 const resourceEnding: Record<ResourceKey, EndingId> = {
@@ -132,13 +134,14 @@ export type EndingVerdict = {
 }
 
 /** 每个人物五个结局的名字 —— 同一套判定，落到不同人身上说法不同 */
-const endingTitles: Record<string, Record<EndingId, string>> = {
+const endingTitles: Record<string, Partial<Record<EndingId, string>>> = {
   taizong: {
     shengshi: '贞观之治',
     baye: '天可汗',
     quanshu: '玄武门之主',
     shoucheng: '守文之主',
     qingfu: '武德余烬',
+    yintai: '隐太子',
   },
   weizheng: {
     shengshi: '贞观谏臣',
@@ -162,6 +165,7 @@ const fallbackTitles: Record<EndingId, string> = {
   quanshu: '权柄独操',
   shoucheng: '守文之主',
   qingfu: '国是多艰',
+  yintai: '幽居',
 }
 
 const kindOf: Record<EndingId, { kind: string; rank: '上' | '中' | '下'; line: string; note: string }> = {
@@ -194,6 +198,12 @@ const kindOf: Record<EndingId, { kind: string; rank: '上' | '中' | '下'; line
     rank: '下',
     line: '棋走得太急，国势在最不该崩的时候崩了。',
     note: '历史不给第二次机会。多数王朝的转折，都发生在一次看似可控的失误之后。',
+  },
+  yintai: {
+    kind: '未至',
+    rank: '下',
+    line: '六月初四，玄武门没有开。',
+    note: '那一夜你若没赢，史书里就没有贞观。建成即位，你削爵幽居，秦王府旧人四散 —— 房玄龄流岭南，尉迟敬德下狱死，凌烟阁上不会有那二十四个人。',
   },
 }
 
@@ -236,10 +246,17 @@ export function judgeEnding(
   let id: EndingId
 
   /* 判定顺序：
-     先看国势有没有崩；再看你赢了几场；
-     最后看四维长成什么形状 —— 它决定你成为哪一种人。
-     赢下来的场次决定你配不配最高那一档。 */
-  if (lowValue < 15 || avg < 28) {
+     先看主线走到没有 —— 玄武门那一夜没赢，贞观就无从谈起；
+     再看国势有没有崩；再看你赢了几场；
+     最后看四维长成什么形状 —— 它决定你成为哪一种人。 */
+  const climax = mainlineOf(characterId)
+
+  if (climax && run.misses.includes(climax.goal.eventId)) {
+    id = 'yintai'
+    reasons.push(
+      `「${climax.goal.name}」那一夜没有赢 —— 后面的事，一件都不会发生`,
+    )
+  } else if (lowValue < 15 || avg < 28) {
     id = 'qingfu'
     reasons.push(`${RESOURCE_LABEL[low]}只剩 ${lowValue}，国势已无可支撑`)
   } else if (run.misses.length >= 2) {

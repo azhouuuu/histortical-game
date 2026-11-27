@@ -9,6 +9,8 @@ import { EventIntro } from './event-intro'
 import { DecisionVeil } from './decision-veil'
 import { ChapterBridge } from './chapter-bridge'
 import { RecruitScreen } from './recruit-screen'
+import { SingleCombat } from './single-combat'
+import { PrologueScreen } from './prologue-screen'
 import { GameScreen, type EventResult } from './game-screen'
 import { DefeatScreen } from './defeat-screen'
 import { EndingScreen } from './ending-screen'
@@ -47,6 +49,7 @@ import {
   type Effects,
   type SaveSlot,
   type TangPeriod,
+  mainlineOf,
 } from '@/lib/game-data'
 import { playSound } from '@/lib/audio'
 import {
@@ -60,7 +63,7 @@ import { addEventToRun, emptyRun, judgeEnding, type RunStats } from '@/lib/endin
 import { fallbackOpponent, opponentOf } from '@/lib/opponents'
 import { goalOf } from '@/lib/gate'
 
-type View = 'menu' | 'dynasties' | 'characters' | 'events' | 'game' | 'ending' | 'defeat'
+type View = 'menu' | 'dynasties' | 'characters' | 'events' | 'prologue' | 'game' | 'ending' | 'defeat'
 
 /** 败局：这一则没过去，流程在这里停住 */
 type DefeatInfo = {
@@ -106,6 +109,11 @@ function formatNow() {
 
 export function GameApp() {
   const [view, setView] = useState<View>('menu')
+  /** 阵前单挑：正在打的是第几则。挂在过场之后、开桌之前 */
+  const [skirmishAt, setSkirmishAt] = useState<number | null>(null)
+  /** 每则单挑的结果都记账：不能用一个 edge 跨则串味，重挑同一则也不该重打 */
+  const [skirmishDone, setSkirmishDone] = useState<Record<string, boolean>>({})
+  const [edges, setEdges] = useState<Record<number, number>>({})
   const [dynastyId, setDynastyId] = useState('tang')
   /* 唐分四期：择期 → 择人。只做一朝，就得把「期」摆到台面上 */
   const [period, setPeriod] = useState<TangPeriod>('初唐')
@@ -128,6 +136,9 @@ export function GameApp() {
     note?: string
     next: { index: number; name: string } | null
   } | null>(null)
+
+  const eventNow = character?.events[eventIndex] ?? null
+
   const [highlight, setHighlight] = useState<number | null>(null)
   const [resources, setResources] = useState<ResourceState>(initialResources)
   /** 身外之物：帝王有国库与民心，诗人有诗名。没有这一类身份的人就没有这一栏 */
@@ -306,7 +317,13 @@ export function GameApp() {
     setRetainers([])
     setCompleted((prev) => ({ ...prev, [next.id]: prev[next.id] ?? [] }))
     setPicks((prev) => ({ ...prev, [next.id]: prev[next.id] ?? [] }))
-    /* 三则本来就是一条线：择人之后直接开演第一则，不停在目录页 */
+    /* 有主线的（目前是李世民）：先看那一夜，再回到十九岁。
+       没有主线的角色仍是老样子，直接开演第一则。 */
+    if (mainlineOf(next.id)) {
+      setIntroFor(null)
+      setView('prologue')
+      return
+    }
     setIntroFor(0)
     setView('game')
   }
@@ -396,6 +413,22 @@ export function GameApp() {
       )
     }
 
+    /* 主线的那一份长进：第一次收录时给，重打不再给。
+       写在结算里而不是抉择里 —— 抉择是你选了哪条路，这一份是你打完这一仗剩下的东西 */
+    const grew =
+      firstClear && !lost && current.growth
+        ? Object.entries(current.growth).filter(([k]) => facultyKeys.includes(k as never))
+        : []
+    if (grew.length) {
+      setResources((prev) => {
+        const next = { ...prev }
+        for (const [k, v] of grew) {
+          next[k as keyof typeof next] = Math.max(12, Math.min(100, next[k as keyof typeof next] + (v as number)))
+        }
+        return next
+      })
+    }
+
     if (!lost) {
       setCompleted((prev) => {
         const list = prev[character.id] ?? []
@@ -470,9 +503,17 @@ export function GameApp() {
       recorded,
       from: eventIndex,
       previousName: current.name,
-      note: gained.length
-        ? `新卡已录 ·「${gained.map((id) => cardById(id)?.name ?? '').join('」「')}」`
+      note: [grew.length
+        ? `这一战长了 ${grew
+            .map(([k, v]) => `${resourcesMeta.find((m) => m.key === k)?.label ?? k}+${v}`)
+            .join('、')}${current.taught ? ` · ${current.taught}` : ''}`
         : undefined,
+        gained.length
+          ? `新卡已录 ·「${gained.map((id) => cardById(id)?.name ?? '').join('」「')}」`
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join('\n') || undefined,
       next: next ? { index: eventIndex + 1, name: next.name } : null,
     })
   }
@@ -650,6 +691,13 @@ export function GameApp() {
           onDone={() => {
             setIntroFor(null)
             setView('game')
+            /* 阵前单挑排在这里：他说要单挑，你没有拒绝的余地。
+               打完才开桌 —— 先手得在发牌之前定下来，不然那八点气力是空的 */
+            const key = `${character.id}:${introFor}`
+            if (character.events[introFor ?? 0]?.duelist && !skirmishDone[key]) {
+              setSkirmishAt(introFor)
+              return
+            }
             /* 牌局先垫在黑幕底下，幕散时直接看到案上的牌 */
             setBoardReady(false)
             setVeil(true)
@@ -777,9 +825,20 @@ export function GameApp() {
         />
       )}
 
+      {view === 'prologue' && character && (
+        <PrologueScreen
+          character={character}
+          sound={sound}
+          onDone={() => {
+            setIntroFor(0)
+            setView('game')
+          }}
+        />
+      )}
+
       {view === 'game' && character && (
         <GameScreen
-          key={`${character.id}-${eventIndex}-${retryNonce}`}
+          key={`${character.id}-${eventIndex}-${retryNonce}-${edges[eventIndex] ?? 0}`}
           character={character}
           eventIndex={eventIndex}
           event={character.events[eventIndex] ?? character.events[0]}
@@ -798,6 +857,8 @@ export function GameApp() {
           onContinue={finishEvent}
           onBack={() => {
             playSound('page', sound)
+            /* 过场是垫在目录之上的浮层：不清掉它，退回目录还是这一段字幕 */
+            setIntroFor(null)
             setView('events')
           }}
           onSave={() => setSaveMode('save')}
@@ -805,6 +866,25 @@ export function GameApp() {
           onCodex={() => setCodexOpen(true)}
           onSheet={() => setSheetOpen(true)}
           retainers={retainers}
+          edge={edges[eventIndex] ?? 0}
+        />
+      )}
+
+      {/* 阵前单挑：只在那两处出现。赢一槊，他开局少八点气力；输了，你自己少 */}
+      {view === 'game' && character && skirmishAt !== null && eventNow?.duelist && (
+        <SingleCombat
+          name={eventNow.duelist.name}
+          line={eventNow.duelist.line}
+          myWu={resources.wu}
+          foeWu={eventNow.duelist.wu}
+          sound={sound}
+          onDone={(won) => {
+            setSkirmishDone((prev) => ({ ...prev, [`${character.id}:${skirmishAt}`]: true }))
+            setEdges((prev) => ({ ...prev, [skirmishAt]: won ? 8 : -8 }))
+            setSkirmishAt(null)
+            setBoardReady(false)
+            setVeil(true)
+          }}
         />
       )}
 
@@ -822,6 +902,9 @@ export function GameApp() {
             setRun(emptyRun())
             setCompleted((prev) => ({ ...prev, [character.id]: [] }))
             setPicks((prev) => ({ ...prev, [character.id]: [] }))
+            /* 重走一遍：单挑要重打，上一趟的先手也不该跟着过来 */
+            setSkirmishDone({})
+            setEdges({})
             setEventIndex(0)
             setHighlight(null)
             /* 重落一次：从第一则重新开演，不再回目录 */

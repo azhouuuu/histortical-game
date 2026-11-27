@@ -182,7 +182,7 @@ export function damageOf(state: DuelState, card: PlayCard): number {
   /* 你的底子在这一路越厚，这一手越沉：52 → ×0.97，70 → ×1.03 */
   const ownFactor = 0.82 + own / 350
   const guard = card.rule === 'pierce' ? 0 : (state.guard[domain] ?? 0)
-  return Math.max(2, Math.round(base * ownFactor * (1 - guard / 100)))
+  return Math.max(2, Math.round(base * ownFactor * troopStrike(state.troops) * (1 - guard / 100)))
 }
 
 /** 这一手会不会被他闪开 */
@@ -197,10 +197,39 @@ export function willBeDodged(state: DuelState, card: PlayCard): boolean {
  */
 export const DAMAGE_SCALE = 0.95
 
-export function intentHit(intent: Intent, weak: ResourceKey) {
+/* ── 兵力 ──
+   野战的胜负，一半在人。统率高，带得出兵；兵多，打得动也扛得住。
+   所以这一条不是第二管血（那会跟气力重复），而是双向的修正：
+   你出兵多，刀就重一分，挨的也轻一分。
+
+   只在野战类事件里给 troops —— 朝堂上的事，兵多没有用。 */
+export type Troops = { mine: number; foe: number }
+
+/** 你的兵占全场的份额，0.5 为势均力敌 */
+export const absorbOf = (troops: Troops) =>
+  troops.mine / Math.max(1, troops.mine + troops.foe)
+
+/** 带兵数由统率定 —— 五十统率约四千人，九十统率约六千人 */
+export const troopsOf = (tong: number, foe: number): Troops => ({
+  mine: Math.round(1200 + tong * 55),
+  foe,
+})
+
+/** 你打出去的重量 */
+export const troopStrike = (troops?: Troops) =>
+  troops ? 0.88 + absorbOf(troops) * 0.45 : 1
+
+/** 他打在你身上的重量 */
+export const troopGuard = (troops?: Troops) =>
+  troops ? 1.12 - absorbOf(troops) * 0.5 : 1
+
+export function intentHit(intent: Intent, weak: ResourceKey, troops?: Troops) {
   const base = Math.max(2, Math.round(intent.damage * DAMAGE_SCALE))
   const isWeak = intent.target === weak && intent.damage > 0
-  const final = isWeak ? Math.round(base * 1.4) : base
+  const final = Math.max(
+    2,
+    Math.round((isWeak ? Math.round(base * 1.4) : base) * troopGuard(troops)),
+  )
   return { base, final, weak: isWeak }
 }
 
@@ -223,6 +252,8 @@ export type DuelState = {
   maxEnergy: number
   /** 你的六维 —— 决定你这一路打出多少 */
   stats: FacultyState
+  /** 这一局的兵力（只在野战有）。缺省则不吃兵力修正 */
+  troops?: Troops
   /** 他的六路守备 */
   guard: Guard
   /** 本回合他要出的招 —— 回合开始时才抽，抽完就藏，不摆给你看 */
@@ -353,9 +384,24 @@ export function startDuel(
     turns?: number
     /** 幕府里跟着来的人（retainer id）。空着就是独自应战 */
     boons?: string[]
+    /** 野战才有的兵力 */
+    troops?: Troops
+    /** 阵前单挑的结果：正数压他气力，负数削你气力 */
+    edge?: number
   } = {},
 ): DuelState {
-  const { vigor = DEFAULT_VIGOR, stats, tutorial = false, turns = DUEL_TURNS, boons = [] } = opts
+  const {
+    vigor = DEFAULT_VIGOR,
+    stats,
+    tutorial = false,
+    turns = DUEL_TURNS,
+    boons = [],
+    troops,
+    edge = 0,
+  } = opts
+  /* 单挑赢的那一手，换的是开局的气力差 —— 不作数生死，只换先手 */
+  const startVigor = Math.max(8, vigor + Math.min(0, edge))
+  const edgeHp = Math.max(0, edge)
   const pile = shuffle(deck)
   const baseFaculties: FacultyState =
     stats ?? ({ zhi: 60, zheng: 60, wu: 60, tong: 60, mei: 60, yi: 60 } as FacultyState)
@@ -363,18 +409,19 @@ export function startDuel(
   const full = opponent.hp
   /* 教学局：把他的气力压到「再打两下就退」的位置 ——
      第一局的目的是让人做完那三个动作，不是卡在「差 5 点」上 */
-  const maxHp = tutorial ? Math.min(full, opponent.breakAt + 8) : full
+  const maxHp = (tutorial ? Math.min(full, opponent.breakAt + 8) : full) - edgeHp
   const base: DuelState = {
     turn: 1,
     hp: maxHp,
     maxHp,
     /* 教学局的溃败线抬四分：第一局不该让人卡在「差一点」上 */
     breakAt: (tutorial ? opponent.breakAt + 4 : opponent.breakAt) + (boons.includes('weizheng') ? BREAK_BOON : 0),
-    vigor,
+    vigor: startVigor,
     maxVigor: vigor,
     energy: ENERGY_PER_TURN,
     maxEnergy: ENERGY_PER_TURN,
     stats: baseFaculties,
+    troops,
     guard: guardOf(opponent),
     /* 开局不亮他这一回合要干什么 —— 牌翻过来才知道，这才是博弈 */
     pending: [],
@@ -560,7 +607,7 @@ export function currentFoeStep(state: DuelState, opponent: Opponent): FoeStep | 
   if (intent.heal) {
     return { index: state.foeIndex, intent, damage: 0, heal: intent.heal, weak: false }
   }
-  const { final, weak } = intentHit(intent, opponent.weak)
+  const { final, weak } = intentHit(intent, opponent.weak, state.troops)
   return { index: state.foeIndex, intent, damage: final, heal: 0, weak }
 }
 

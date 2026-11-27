@@ -34,6 +34,8 @@ export type TrialMeta = {
   tests: string
   /** 规则一句话，进关就摊在台面上，不藏 */
   rule: string
+  /** 开场讲一次就够的三条细则 —— 进关先看，之后不再重复 */
+  brief: string[]
   /** 轻题 / 重题各要赢多少，给界面报进度用 */
   quota: { light: string; hard: string }
 }
@@ -44,8 +46,13 @@ export const trials: Record<TrialId, TrialMeta> = {
     name: '三 才',
     seal: '才',
     tests: '读人',
-    rule: '君制臣，臣治民，民覆君。同出一门则不分胜负。谁先胜三局，谁把话说完。',
-    quota: { light: '先胜两局', hard: '先胜三局' },
+    rule: '君制臣，臣治民，民覆君。同出一门则不分胜负。',
+    brief: [
+      '两人各持五张：君一、臣三、民一。一局一张，出完为止。',
+      '你胜三局，或五局下来不分高下 —— 他把门打开。',
+      '他手上只剩几张时，牌会摊在案上。看清了再出。',
+    ],
+    quota: { light: '他剩下三张就摊牌', hard: '他剩到最后一张才摊牌' },
   },
   chou: {
     id: 'chou',
@@ -53,6 +60,10 @@ export const trials: Record<TrialId, TrialMeta> = {
     seal: '筹',
     tests: '算数',
     rule: '一案十筹，轮流取一至三根。谁取走最后一根，谁说完这句话。',
+    brief: [
+      '每次取一至三根，取到最后一根的人赢。',
+      '他也算得清 —— 你得等他自己走神。',
+    ],
     quota: { light: '一局定胜负', hard: '三局两胜' },
   },
   sanwen: {
@@ -61,6 +72,10 @@ export const trials: Record<TrialId, TrialMeta> = {
     seal: '问',
     tests: '口舌',
     rule: '三问三答。他要听的不是漂亮话 —— 说得够不够真，决定他留不留。',
+    brief: [
+      '三问，每问三答，选一句回他。',
+      '答得体面，他会记一笔；答得实，他才肯留。',
+    ],
     quota: { light: '敬 满三', hard: '敬 满五' },
   },
   duoshuo: {
@@ -69,6 +84,10 @@ export const trials: Record<TrialId, TrialMeta> = {
     seal: '槊',
     tests: '手眼',
     rule: '他三槊。槊锋过中段时按住它 —— 中两次，他才把槊放下。',
+    brief: [
+      '一根游标在案上来回，那是槊锋。',
+      '它走到中段时按下去，中两次，他才把槊放下。',
+    ],
     quota: { light: '中一次', hard: '中两次' },
   },
 }
@@ -169,25 +188,70 @@ export const beatsIt = (a: Sancai, b: Sancai) => sancaiOf(a).beats === b
 export const sancaiTemper = (retainerId: string): Sancai =>
   retainerId === 'lijing' ? 'jun' : 'chen'
 
+/* ── 一副手牌 ──
+   君一、臣三、民一，两人一样。
+   从前是「先胜几局」，手里能无限出牌，于是「读人」只是在读一个概率；
+   牌有了定数才真能读：他出掉三张臣，剩下的君和民就摆在那儿了 ——
+   最后一两张，是算出来的，不是猜出来的。 */
+export const sancaiHand = (): Sancai[] => ['jun', 'chen', 'chen', 'chen', 'min']
+
+/** 手牌里各几张，给界面写「君一 · 臣三 · 民一」用 */
+export const sancaiHandNote = (hand: Sancai[]) => {
+  const n = (k: Sancai) => hand.filter((c) => c === k).length
+  return { jun: n('jun'), chen: n('chen'), min: n('min') }
+}
+
+/** 剩到几张时他把牌摊开 —— 轻题让一步，早两张就亮 */
+export const sancaiRevealAt = (light: boolean) => (light ? 3 : 1)
+
+/** 一局的输赢：同门平，君制臣、臣治民、民覆君 */
+export const sancaiVerdict = (a: Sancai, b: Sancai): 'win' | 'lose' | 'draw' =>
+  a === b ? 'draw' : beatsIt(a, b) ? 'win' : 'lose'
+
+/**
+ * 判定。五局制里只有三种收场：
+ *   一方先到三局 —— 胜负已定，不必再打；
+ *   打满五局 —— 2:2 带一平是为「平」，按约他把门打开；
+ *               2:1 加两平你赢，1:2 加两平他赢。
+ * 于是「胜三局，或平局」说到底就是一句：不输即入幕。
+ */
+export function sancaiOutcome(mine: number, his: number, left: number): 'won' | 'lost' | 'going' {
+  if (mine >= 3) return 'won'
+  if (his >= 3) return 'lost'
+  if (left > 0) return 'going'
+  return mine >= his ? 'won' : 'lost'
+}
+
 /**
  * 他下一手出什么。
  *
- * 初版写坏了：他五成六去压你「上一手」，于是随机出牌几乎必输 ——
- * 那不是读人，是逼你跟他猜拳。现在反过来：
+ * 牌只有五张，所以他不「随手」—— 得从剩下的里挑：
+ *   本命那一路偏重（他一辈子用臣想事），能治你上一手的也偏重，
+ *   其余均等。轻题时他心不在焉，偏重也偏得有限。
  *
- * 四成出本命（这个人一辈子改不掉的习惯，也是台面上明写的那一句）；
- * 你若连着两手用同一张压住他，他换一手来治你（两成）；
- * 其余随手。于是「读他」有回报 —— 知道他偏「臣」，一直出「君」就赢；
- * 而「一直」本身会挨罚，得掺着来。
+ * 你读得出来的，是他的路数；读不出来，就只能猜 —— 这是「谋」。
  */
-export function sancaiFoePick(mine: Sancai[], temper: Sancai): Sancai {
-  const r = Math.random()
-  if (r < 0.42) return temper
-  const lastTwo = mine.slice(-2)
-  if (r < 0.62 && lastTwo.length === 2 && lastTwo[0] === lastTwo[1] && lastTwo[0] !== temper) {
-    return counterOf(lastTwo[0])
+export function sancaiFoePick(
+  hand: Sancai[],
+  myLast: Sancai | null,
+  temper: Sancai,
+  light: boolean,
+): Sancai {
+  if (hand.length === 1) return hand[0]
+  const temperW = light ? 1.8 : 2.6
+  const weights = hand.map((k) => {
+    let x = 1
+    if (k === temper) x *= temperW
+    if (myLast && beatsIt(k, myLast)) x *= 1.7
+    return x
+  })
+  const total = weights.reduce((a, b) => a + b, 0)
+  let r = Math.random() * total
+  for (let i = 0; i < hand.length; i++) {
+    r -= weights[i]
+    if (r <= 0) return hand[i]
   }
-  return sancaiCards[Math.floor(Math.random() * sancaiCards.length)].key
+  return hand[hand.length - 1]
 }
 
 /* ───────────── 二 · 取筹 ─────────────

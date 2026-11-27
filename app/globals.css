@@ -1193,3 +1193,15 @@
 @utility animate-opp-breathe {
   animation: opp-breathe 7s ease-in-out infinite;
 }
+
+/* 开场倒叙：一句话往上浮半寸 */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}

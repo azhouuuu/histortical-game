@@ -16,6 +16,8 @@ import {
 import {
   actsOf,
   isEventUnlocked,
+  mainlineOf,
+  mainlineProgress,
   nextEventIndex,
   orderedEvents,
   resourcesMeta,
@@ -66,6 +68,9 @@ export function EventSelect({
   const total = character.events.length
   const done = completed.length
   const current = nextEventIndex(character, completed)
+  /* 主线：目标、三段、各段走了几格 */
+  const mainline = mainlineOf(character.id)
+  const progress = mainlineProgress(character, completed)
 
   /* 轮播位置：默认停在「当前该演的一则」 */
   const currentPos = Math.max(
@@ -237,6 +242,60 @@ export function EventSelect({
           '依史事先后排列 · 左右翻卷'
         )}
       </p>
+
+      {/* ── 此行所求 ──
+          目录不该是一张清单。三段各有各的问题，走完一段亮一段，
+          最后那一格（玄武门）才开。这是玩家唯一能看见的「目标」。 */}
+      {mainline && (
+        <section
+          aria-label={`此行所求：${mainline.goal.name}`}
+          className="relative z-20 mx-auto mt-2.5 w-full max-w-[1240px] px-4 sm:px-8"
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[2px] border border-gold/15 bg-gold/[0.035] px-3 py-2">
+            <span className="text-[9px] tracking-[0.3em] text-gold/45">此 行 所 求</span>
+            <span className="font-display text-[15px] leading-none tracking-[0.12em] text-gold/88">
+              {mainline.goal.name}
+            </span>
+
+            <span className="hidden h-4 w-px bg-paper/12 sm:block" aria-hidden="true" />
+
+            <div className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-1">
+              {progress?.stages.map((stage) => (
+                <span key={stage.key} className="flex items-center gap-1.5">
+                  <span className="font-serif text-[13px] leading-none text-paper/72">
+                    {stage.name}
+                  </span>
+                  <span className="flex gap-[2px]" aria-hidden="true">
+                    {stage.events.map((id, i) => (
+                      <span
+                        key={id}
+                        className={cn(
+                          'size-[5px] rounded-[1px] transition-colors',
+                          i < stage.done ? 'bg-gold/85' : 'bg-paper/15',
+                        )}
+                      />
+                    ))}
+                  </span>
+                  <span className="hidden text-[9px] tracking-[0.08em] text-paper/25 md:inline">
+                    {stage.asks}
+                  </span>
+                </span>
+              ))}
+            </div>
+
+            <span
+              className={cn(
+                'shrink-0 text-[9.5px] tracking-[0.16em]',
+                progress?.open ? 'text-gold/80' : 'text-paper/32',
+              )}
+            >
+              {progress?.open
+                ? '玄武门已开'
+                : `再走 ${(progress?.total ?? 0) - (progress?.done ?? 0)} 则`}
+            </span>
+          </div>
+        </section>
+      )}
 
       {/* ── 轮播 ── */}
       <div className="relative z-10 mx-auto flex w-full max-w-[1240px] min-h-0 flex-1 items-stretch px-4 py-3 sm:px-8 2xl:max-w-[1480px]">
@@ -547,7 +606,18 @@ function EventCard({
             unlocked ? 'text-paper/60' : 'text-paper/35',
           )}
         >
-          {unlocked ? event.description : `承「${prevName}」之后方可展卷`}
+          {!unlocked ? (
+            `承「${prevName}」之后方可展卷`
+          ) : event.because ? (
+            /* 目录上要回答的不是「这一则讲什么」，是「为什么会有这一则」。
+               because 一句话就是因果链上的一节 */
+            <>
+              <span className="mr-1 text-gold/45">因为</span>
+              {event.because}
+            </>
+          ) : (
+            event.description
+          )}
         </p>
 
         <div className="mt-3 flex items-center gap-2 border-t border-paper/12 pt-2.5">
